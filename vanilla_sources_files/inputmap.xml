@@ -595,6 +595,43 @@
 	<Input Name="Key_DialCancle"/>
 </>
 
+<InputGroup Name="VHousing" LayerName="VHousing">
+	<Input Name="VHousing_MouseLeft">
+		<Mouse Key="mouseL" Method="press"/>
+		<Mouse Key="mouseL" Method="release"/>
+		<Mouse Key="mouseL" Method="downonce"/>
+		<Mouse Key="mouseL" Method="analog"/>
+	</>
+	<Input Name="VHousing_MouseRight">
+		<Mouse Key="mouseR" Method="press"/>
+		<Mouse Key="mouseR" Method="downonce"/>
+	</>
+	<Input Name="VHousing_MouseMove">
+		<Mouse Key="mouseDelta" Method="analog"/>
+	</>
+	<Input Name="VHousing_LDragEnd">
+		<Mouse Key="mouseMove mouseL" Method="analog release"/>
+	</>
+	<Input Name="VHousing_ObjectInfoPrev">
+		<Keyboard Key="[" Method="release"/>
+	</>
+	<Input Name="VHousing_ObjectInfoNext">
+		<Keyboard Key="]" Method="release"/>
+	</>
+	<Input Name="VHousing_Escape">
+		<Keyboard Key="escape" Method="release"/>
+	</>
+	<Input Name="VHousing_Delete">
+		<Keyboard Key="delete" Method="release"/>
+	</>
+	<Input Name="VHousing_ChangeFloor_Up">
+		<Keyboard Key="pageup" Method="release"/>
+	</>
+	<Input Name="VHousing_ChangeFloor_Down">
+		<Keyboard Key="pagedown" Method="release"/>
+	</>
+</>
+
 <InputGroup Name="CameraMove" LayerName="Camera">
 	<Input Name="CameraMoveA">
 		<KeyboardMouse Key="a" Method="press"/>

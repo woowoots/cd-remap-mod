@@ -25,10 +25,12 @@ for _spec in KEY_RULE_SPECS:
 
 _SECTION_NOTES: dict[str, str] = {
     "Menu action keys": (
-        "Note: menu navigation (left/right) and menu slot keys can overlap by design. "
-        "Only movement keys must be unique."
+        "Note: menu navigation (left/right, left2/right2) and menu slot keys can "
+        "overlap by design. Movement keys must be unique among themselves, and menu "
+        "navigation keys must be unique among themselves."
     ),
 }
+
 
 def _base_dir() -> str:
     if getattr(sys, "frozen", False):
@@ -249,7 +251,7 @@ class RebindApp(tk.Tk):
             messagebox.showerror("Missing value", message)
         elif "must be a number" in message or "cannot be negative" in message:
             messagebox.showerror("Invalid value", message)
-        elif message.startswith("The movement key"):
+        elif message.startswith("The movement key") or message.startswith("The menu navigation key"):
             messagebox.showerror("Duplicate key", message)
         else:
             messagebox.showerror("Unsupported key", message)

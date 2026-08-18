@@ -1,16 +1,25 @@
-from .models import KEY_RULE_SPECS, ValidationType
+from .models import KEY_RULE_SPECS, ValidationType, GROUP_POLICIES, GroupPolicy
 
-# User-facing message template per `RuleSpec.unique_group`. Each group is
-# validated independently, so a collision in one group never blocks a value
-# also used in a different group.
 _UNIQUE_GROUP_MESSAGES: dict[str, str] = {
     "movement": (
         "The movement key '{val}' is used for both '{other}' and '{field}'. "
-        "Movement directions must be unique."
+        "Movement keys must be unique."
     ),
     "menu_nav": (
         "The menu navigation key '{val}' is used for both '{other}' and '{field}'. "
-        "Menu navigation keys (left/right and left2/right2) must be unique."
+        "Menu navigation keys (left/right) must be unique."
+    ),
+    "menu_nav2": (
+        "The menu navigation 2 key '{val}' is used for both '{other}' and '{field}'. "
+        "Menu navigation 2 keys (left2/right2) must be unique."
+    ),
+    "menu_action": (
+        "The menu action key '{val}' is used for both '{other}' and '{field}'. "
+        "Menu action slots must be unique."
+    ),
+    "roll_evade": (
+        "The roll/evade key '{val}' is used for both '{other}' and '{field}'. "
+        "Roll/Evade keys must be unique."
     ),
 }
 _DEFAULT_UNIQUE_GROUP_MESSAGE = (
@@ -41,15 +50,33 @@ def validate_values(values: dict[str, str], available_keys: list[str]) -> tuple[
                 "Pick a key from the 'Usable keyboard keys' list."
             )
 
-    seen_by_group: dict[str, dict[str, str]] = {}
+    group_fields: dict[str, list[tuple[str, str]]] = {}
     for spec in KEY_RULE_SPECS:
         if not spec.unique_group:
             continue
-        group_seen = seen_by_group.setdefault(spec.unique_group, {})
-        val = values[spec.field]
-        if val in group_seen:
-            template = _UNIQUE_GROUP_MESSAGES.get(spec.unique_group, _DEFAULT_UNIQUE_GROUP_MESSAGE)
-            return False, template.format(val=val, other=group_seen[val], field=spec.field)
-        group_seen[val] = spec.field
+        group_fields.setdefault(spec.unique_group, []).append((spec.field, values[spec.field]))
+
+    for group, fields in group_fields.items():
+        seen: dict[str, str] = {}
+        for field, val in fields:
+            if val in seen:
+                template = _UNIQUE_GROUP_MESSAGES.get(group, _DEFAULT_UNIQUE_GROUP_MESSAGE)
+                return False, template.format(val=val, other=seen[val], field=field)
+            seen[val] = field
+
+    group_names = list(group_fields)
+    for i, g1 in enumerate(group_names):
+        for g2 in group_names[i + 1:]:
+            g1_isolated = GROUP_POLICIES.get(g1) == GroupPolicy.ISOLATED
+            g2_isolated = GROUP_POLICIES.get(g2) == GroupPolicy.ISOLATED
+            if not (g1_isolated or g2_isolated):
+                continue  # both OPEN -> overlap allowed
+            for f1, v1 in group_fields[g1]:
+                for f2, v2 in group_fields[g2]:
+                    if v1 == v2:
+                        return False, (
+                            f"The key '{v1}' is used for both '{f1}' and '{f2}'. "
+                            f"Keys from '{g1}' and '{g2}' must not overlap."
+                        )
 
     return True, ""

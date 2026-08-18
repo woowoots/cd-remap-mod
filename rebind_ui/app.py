@@ -25,9 +25,9 @@ for _spec in KEY_RULE_SPECS:
 
 _SECTION_NOTES: dict[str, str] = {
     "Menu action keys": (
-        "Note: menu navigation (left/right, left2/right2) and menu slot keys can "
-        "overlap by design. Movement keys must be unique among themselves, and menu "
-        "navigation keys must be unique among themselves."
+        "Note: Movement, menu navigation 2, and roll/evade keys are exclusive — "
+        "each must be unique and cannot reuse a key from any other group. "
+        "Menu navigation and menu action keys are flexible and can overlap each other."
     ),
 }
 

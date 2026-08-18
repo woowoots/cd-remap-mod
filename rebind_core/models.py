@@ -61,6 +61,25 @@ def input_map_common(*markers: str, ignore: bool = False) -> RuleTarget:
 INPUT_GLOBAL = input_map()
 COMMON_GLOBAL = input_map_common()
 
+class GroupPolicy(str, Enum):
+    OPEN = "open" 
+    ISOLATED = "isolated"
+
+
+GROUP_MOVEMENT = "movement"
+GROUP_MENU_NAV = "menu_nav"
+GROUP_MENU_NAV2 = "menu_nav2"
+GROUP_MENU_ACTION = "menu_action"
+GROUP_ROLL_EVADE = "roll_evade"
+
+GROUP_POLICIES: dict[str, GroupPolicy] = {
+    GROUP_MOVEMENT: GroupPolicy.ISOLATED,
+    GROUP_MENU_NAV2: GroupPolicy.ISOLATED,
+    GROUP_MENU_NAV: GroupPolicy.OPEN,
+    GROUP_MENU_ACTION: GroupPolicy.OPEN,
+    GROUP_ROLL_EVADE: GroupPolicy.ISOLATED,
+}
+
 
 @dataclass(frozen=True)
 class RuleSpec:
@@ -141,7 +160,7 @@ KEY_RULE_SPECS: tuple[RuleSpec, ...] = (
         source_key="w",
         targets=(_generic_global), 
         selector=_key_selector, 
-        unique_group="movement", 
+        unique_group=GROUP_MOVEMENT, 
         ui_section=SECTION_MOVEMENT, 
         ui_label="Up"),
     RuleSpec(
@@ -149,14 +168,15 @@ KEY_RULE_SPECS: tuple[RuleSpec, ...] = (
         source_key="s",
         targets=(_generic_global),
         selector=_key_selector, 
-        unique_group="movement",
+        unique_group=GROUP_MOVEMENT,
         ui_section=SECTION_MOVEMENT, 
         ui_label="Down"),
     RuleSpec(
         "left", 
         source_key="a",
         targets=(_generic_global), 
-        selector=_key_selector, unique_group="movement",
+        selector=_key_selector, 
+        unique_group=GROUP_MOVEMENT,
         ui_section=SECTION_MOVEMENT, 
         ui_label="Left"),
     RuleSpec(
@@ -164,7 +184,7 @@ KEY_RULE_SPECS: tuple[RuleSpec, ...] = (
         source_key="d",
         targets=(_generic_global),
         selector=_key_selector,
-        unique_group="movement",
+        unique_group=GROUP_MOVEMENT,
         ui_section=SECTION_MOVEMENT,
         ui_label="Right"),
     RuleSpec(
@@ -172,7 +192,7 @@ KEY_RULE_SPECS: tuple[RuleSpec, ...] = (
         source_key="q",
         targets=(_menu_left), 
         selector=_key_selector,
-        unique_group="menu_nav",
+        unique_group=GROUP_MENU_NAV,
         primary_customize_marker=True, 
         ui_section=SECTION_MENU_NAV,
         ui_label="Left/Prev"),
@@ -181,7 +201,7 @@ KEY_RULE_SPECS: tuple[RuleSpec, ...] = (
         source_key="e", 
         targets=(_menu_right), 
         selector=_key_selector, 
-        unique_group="menu_nav",
+        unique_group=GROUP_MENU_NAV,
         primary_customize_marker=True,
         ui_section=SECTION_MENU_NAV, 
         ui_label="Right/Next"),
@@ -190,7 +210,7 @@ KEY_RULE_SPECS: tuple[RuleSpec, ...] = (
         source_key="z",
         targets=(_menu_left2),
         selector=_key_selector,
-        unique_group="menu_nav",
+        unique_group=GROUP_MENU_NAV2,
         ui_section=SECTION_MENU_NAV2,
         ui_label="Left/Prev"),
     RuleSpec(
@@ -198,7 +218,7 @@ KEY_RULE_SPECS: tuple[RuleSpec, ...] = (
         source_key="c",
         targets=(_menu_right2),
         selector=_key_selector,
-        unique_group="menu_nav",
+        unique_group=GROUP_MENU_NAV2,
         ui_section=SECTION_MENU_NAV2,
         ui_label="Right/Next"),
     RuleSpec(
@@ -206,6 +226,7 @@ KEY_RULE_SPECS: tuple[RuleSpec, ...] = (
         source_key="q",
         targets=(_menu_slots),
         selector=_key_selector,
+        unique_group=GROUP_MENU_ACTION,
         ui_section=SECTION_MENU_ACTION,
         ui_label="Menu 1"),
     RuleSpec(
@@ -213,45 +234,59 @@ KEY_RULE_SPECS: tuple[RuleSpec, ...] = (
         source_key="e",
         targets=(_menu_slots),
         selector=_key_selector,
+        unique_group=GROUP_MENU_ACTION,
         ui_section=SECTION_MENU_ACTION,
         ui_label="Menu 2"),
-    RuleSpec("slot3",
+    RuleSpec(
+        "slot3",
         source_key="r",
         targets=(_menu_slots),
         selector=_key_selector,
+        unique_group=GROUP_MENU_ACTION,
         ui_section=SECTION_MENU_ACTION,
         ui_label="Menu 3"),
-    RuleSpec("slot4",
+    RuleSpec(
+        "slot4",
         source_key="f",
         targets=(_menu_slots),
         selector=_key_selector,
+        unique_group=GROUP_MENU_ACTION,
         ui_section=SECTION_MENU_ACTION,
         ui_label="Menu 4"),
-    RuleSpec("slot5",
+    RuleSpec(
+        "slot5",
         source_key="t",
         targets=(_menu_slots),
         selector=_key_selector,
+        unique_group=GROUP_MENU_ACTION,
         ui_section=SECTION_MENU_ACTION,
         ui_label="Menu 5"),
-    RuleSpec("slot6",
+    RuleSpec(
+        "slot6",
         source_key="g",
         targets=(_menu_slots),
         selector=_key_selector,
+        unique_group=GROUP_MENU_ACTION,
         ui_section=SECTION_MENU_ACTION,
         ui_label="Menu 6"),
-    RuleSpec("roll_evade_key1",
+    RuleSpec(
+        "roll_evade_key1",
         targets=(_roll_evade),
         selector=_override_selector_1,
+        unique_group=GROUP_ROLL_EVADE,
         ui_section=SECTION_ROLL_EVADE,
         ui_label="Key1",
         ui_width=12),
-    RuleSpec("roll_evade_key2",
+    RuleSpec(
+        "roll_evade_key2",
         targets=(_roll_evade),
         selector=_override_selector_2,
+        unique_group=GROUP_ROLL_EVADE,
         ui_section=SECTION_ROLL_EVADE,
         ui_label="Key2",
         ui_width=12),
-    RuleSpec("axiom_force_hold_delay",
+    RuleSpec(
+        "axiom_force_hold_delay",
         targets=(_axiom_timer),
         selector=_time_selector,
         validation=ValidationType.NON_NEGATIVE_FLOAT,

@@ -1,4 +1,5 @@
-from .models import KEY_RULE_SPECS, ValidationType, GROUP_POLICIES, GroupPolicy
+
+from .models import ALL_GROUPS, KEY_RULE_SPECS, ValidationType
 
 _UNIQUE_GROUP_MESSAGES: dict[str, str] = {
     "movement": (
@@ -33,6 +34,7 @@ def validate_values(values: dict[str, str], available_keys: list[str]) -> tuple[
             return False, f"Please fill in '{spec.field}'."
 
     allowed = set(available_keys)
+    key_tokens: dict[str, list[str]] = {}
     for spec in KEY_RULE_SPECS:
         val = values[spec.field]
         if spec.validation == ValidationType.NON_NEGATIVE_FLOAT:
@@ -44,9 +46,16 @@ def validate_values(values: dict[str, str], available_keys: list[str]) -> tuple[
                 return False, f"'{spec.ui_label}' cannot be negative."
             continue
 
-        if spec.validation == ValidationType.ALLOWED_KEY and val not in allowed:
+        rule_allowed = allowed.union(spec.extra_allowed_keys)
+        tokens = val.split() if spec.validation == ValidationType.KEY_COMBO else [val]
+        key_tokens[spec.field] = tokens
+        if spec.validation == ValidationType.KEY_COMBO:
+            if len(tokens) != 2 or len(set(tokens)) != 2:
+                return False, f"'{spec.ui_label}' requires two different keys."
+        invalid = next((token for token in tokens if token not in rule_allowed), None)
+        if invalid is not None:
             return False, (
-                f"'{val}' is not in AllowCustomizeInputKey for '{spec.field}'.\n"
+                f"'{invalid}' is not in AllowCustomizeInputKey for '{spec.field}'.\n"
                 "Pick a key from the 'Usable keyboard keys' list."
             )
 
@@ -64,19 +73,21 @@ def validate_values(values: dict[str, str], available_keys: list[str]) -> tuple[
                 return False, template.format(val=val, other=seen[val], field=field)
             seen[val] = field
 
-    group_names = list(group_fields)
-    for i, g1 in enumerate(group_names):
-        for g2 in group_names[i + 1:]:
-            g1_isolated = GROUP_POLICIES.get(g1) == GroupPolicy.ISOLATED
-            g2_isolated = GROUP_POLICIES.get(g2) == GroupPolicy.ISOLATED
-            if not (g1_isolated or g2_isolated):
-                continue  # both OPEN -> overlap allowed
-            for f1, v1 in group_fields[g1]:
-                for f2, v2 in group_fields[g2]:
-                    if v1 == v2:
+    for spec in KEY_RULE_SPECS:
+        groups = (
+            tuple(group for group in group_fields if group != spec.unique_group)
+            if spec.isolated_from_groups == ALL_GROUPS else spec.isolated_from_groups
+        )
+        for group in groups:
+            for other, _ in group_fields.get(group, []):
+                if other == spec.field:
+                    continue
+                other_tokens = key_tokens.get(other, [])
+                for token in key_tokens.get(spec.field, []):
+                    if token in other_tokens:
                         return False, (
-                            f"The key '{v1}' is used for both '{f1}' and '{f2}'. "
-                            f"Keys from '{g1}' and '{g2}' must not overlap."
+                            f"The key '{token}' is used for both '{spec.field}' and '{other}'. "
+                            f"'{spec.field}' must not overlap with group '{group}'."
                         )
 
     return True, ""

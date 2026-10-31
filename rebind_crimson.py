@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Crimson Desert key rebinding tool.
-
-Compatibility facade that preserves the original public API while delegating
-implementation to focused modules.
-"""
 
 from rebind_core import (
     extract_available_keys_from_file,
@@ -38,12 +33,10 @@ __all__ = [
 
 
 def _run_gui() -> None:
-    """Backward-compatible alias to launch the tkinter UI."""
     run_gui()
 
 
 def main() -> None:
-    """Program entry point."""
     _run_gui()
 
 

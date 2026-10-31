@@ -1,4 +1,15 @@
-﻿<Option BaseGroups="CameraMove CameraRotate CharacterAction DebugInput PlayerCameraFunction GimmickInput"/>
+﻿<Option BaseGroups="CameraMove CameraRotate CursorModeEnableAction CharacterAction DebugInput PlayerCameraFunction GimmickInput"/>
+
+<TouchScreenKeyCode>
+	<KeyCode Name="GameTouchScreen_Background2"/>
+	<KeyCode Name="GameTouchScreen_Pinch2"/>
+	<KeyCode Name="GameTouchScreen_LeftStick2"/>
+	<KeyCode Name="GameTouchScreen_ButtonA2" AnalogSimulate="True"/>
+	<KeyCode Name="GameTouchScreen_ButtonB2" AnalogSimulate="True"/>
+	<KeyCode Name="GameTouchScreen_ButtonX2" AnalogSimulate="True"/>
+	<KeyCode Name="GameTouchScreen_ButtonY2" AnalogSimulate="True"/>
+</TouchScreenKeyCode>
+
 <AllowCustomizeInputKey>
 	<KeyboardMouse Key="f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12"/>
 	<KeyboardMouse Key="num0 num1 num2 num3 num4 num5 num6 num7 num8 num9"/>
@@ -281,7 +292,7 @@
 	SubGroupList="Run Jump Evade Guard Crouch ToggleHardLockOn NorAttack HardAttack FistAttack SubAttack Skill_10 Skill_11 Skill_16 Skill_1 Skill_2 Skill_3 Skill_6 Skill_7 Skill_4 Skill_5 Skill_17 Skill_8 Skill_13 Skill_18 Skill_20 Skill_21 Skill_22 Skill_23 Skill_24 Key_QuickSlot_Mercenary Key_QuickSlot_Equip Key_QuickSlot_SkillFood"/>
 <BlockMainKeyRemovalForPad SubGroupList="Interaction1 Interaction2 Interaction3 Interaction4 GimmickInspect GimmickLeft GimmickRight GimmickOperation1 GimmickOperation2"/>
 
-<InteractionBlockForPad SubGroupList="HardAttack NorAttack"/>
+<InteractionBlockForPad SubGroupList=""/>
 
 <CheckTypeForPad Key="Action" UIName="기본 입력 그룹"></CheckTypeForPad>
 <!-- 
@@ -596,42 +607,191 @@
 </>
 
 <InputGroup Name="VHousing" LayerName="VHousing">
-	<Input Name="VHousing_MouseLeft">
-		<Mouse Key="mouseL" Method="press"/>
+	<Input Name="VHousing_LButtonReleased">
 		<Mouse Key="mouseL" Method="release"/>
-		<Mouse Key="mouseL" Method="downonce"/>
-		<Mouse Key="mouseL" Method="analog"/>
 	</>
-	<Input Name="VHousing_MouseRight">
-		<Mouse Key="mouseR" Method="press"/>
-		<Mouse Key="mouseR" Method="downonce"/>
+	<Input Name="VHousing_LButtonPressed">
+		<Mouse Key="mouseL" Method="press"/>
+		<Mouse Key="mouseL" Method="downonce"/>
+	</>
+	<Input Name="VHousing_HomePressed">
+		<Keyboard Key="home" Method="press"/>
+		<Keyboard Key="home" Method="downonce"/>
+	</>
+	<Input Name="VHousing_HomeReleased">
+		<Keyboard Key="home" Method="release"/>
+	</>
+	<Input Name="VHousing_UpDownOnce">
+		<Keyboard Key="up" Method="downonce"/>
+	</>
+	<Input Name="VHousing_DownDownOnce">
+		<Keyboard Key="down" Method="downonce"/>
+	</>
+	<Input Name="VHousing_CtrlPressed">
+		<Keyboard Key="ctrl" Method="press"/>
+		<Keyboard Key="ctrl" Method="downonce"/>
+	</>
+	<Input Name="VHousing_CtrlReleased">
+		<Keyboard Key="ctrl" Method="release"/>
+	</>
+	<Input Name="VHousing_ShiftPressed">
+		<Keyboard Key="shift" Method="press"/>
+		<Keyboard Key="shift" Method="downonce"/>
+	</>
+	<Input Name="VHousing_ShiftReleased">
+		<Keyboard Key="shift" Method="release"/>
 	</>
 	<Input Name="VHousing_MouseMove">
 		<Mouse Key="mouseDelta" Method="analog"/>
 	</>
-	<Input Name="VHousing_LDragEnd">
-		<Mouse Key="mouseMove mouseL" Method="analog release"/>
+	<Input Name="VHousing_CursorObject_Rotate">
+		<KeyboardMouse Key="mouseWheel ctrl" Method="analog press" AnalogScaleX="1.000000" AnalogScaleY="-1.000000"/>
 	</>
 	<Input Name="VHousing_ObjectInfoPrev">
 		<Keyboard Key="[" Method="release"/>
+		<GamePad Key="padL" Method="release"/>
 	</>
 	<Input Name="VHousing_ObjectInfoNext">
 		<Keyboard Key="]" Method="release"/>
+		<GamePad Key="padR" Method="release"/>
 	</>
-	<Input Name="VHousing_Escape">
+	<Input Name="VHousing_EscapeReleased">
 		<Keyboard Key="escape" Method="release"/>
+		<!--<GamePad Key="buttonB" Method="release"/>-->
 	</>
-	<Input Name="VHousing_Delete">
+	<Input Name="VHousing_DeleteReleased">
 		<Keyboard Key="delete" Method="release"/>
+		<!--<GamePad Key="buttonY" Method="release"/>-->
 	</>
 	<Input Name="VHousing_ChangeFloor_Up">
 		<Keyboard Key="pageup" Method="release"/>
+		<!--<GamePad Key="padU" Method="release"/>-->
 	</>
 	<Input Name="VHousing_ChangeFloor_Down">
 		<Keyboard Key="pagedown" Method="release"/>
+		<!--<GamePad Key="padD" Method="release"/>-->
+	</>
+	<Input Name="VHousing_DemolishMode">
+		<Keyboard Key="k" Method="release"/>
+	</>
+	<Input Name="VHousing_MouseWheel">
+		<Mouse Key="mouseWheel" Method="analog"/>
+	</>
+	<!-- Pad Only -->
+	<Input Name="VHousing_PadLB_Pressed">
+		<GamePad Key="buttonLB" Method="press"/>
+		<GamePad Key="buttonLB" Method="downonce"/>
+	</>
+	<Input Name="VHousing_PadLB_Released">
+		<GamePad Key="buttonLB" Method="release"/>
+	</>
+	<Input Name="VHousing_PadRB_Pressed">
+		<GamePad Key="buttonRB" Method="press"/>
+		<GamePad Key="buttonRB" Method="downonce"/>
+	</>
+	<Input Name="VHousing_PadRB_Released">
+		<GamePad Key="buttonRB" Method="release"/>
+	</>
+	<Input Name="VHousing_PadLT_Pressed">
+		<GamePad Key="buttonLT" Method="press"/>
+		<GamePad Key="buttonLT" Method="downonce"/>
+	</>
+	<Input Name="VHousing_PadLT_Released">
+		<GamePad Key="buttonLT" Method="release"/>
+	</>
+	<Input Name="VHousing_PadRT_Pressed">
+		<GamePad Key="buttonRT" Method="press"/>
+		<GamePad Key="buttonRT" Method="downonce"/>
+	</>
+	<Input Name="VHousing_PadRT_Released">
+		<GamePad Key="buttonRT" Method="release"/>
+	</>
+	<Input Name="VHousing_PadU_Released">
+		<GamePad Key="padU" Method="release"/>
+	</>
+	<Input Name="VHousing_PadD_Released">
+		<GamePad Key="padD" Method="release"/>
+	</>
+	<Input Name="VHousing_PadL_Released">
+		<GamePad Key="padL" Method="release"/>
+	</>
+	<Input Name="VHousing_PadR_Released">
+		<GamePad Key="padR" Method="release"/>
+	</>
+	<Input Name="VHousing_LeftStick">
+		<GamePad Key="leftstick" Method="analog"/>
+	</>
+	<Input Name="VHousing_RightStick">
+		<GamePad Key="rightstick" Method="analog"/>
+	</>
+	<Input Name="VHousing_Pad_ButtonY_Pressed">
+		<GamePad Key="buttonY" Method="press"/>
+		<GamePad Key="buttonY" Method="downonce"/>
+	</>
+	<Input Name="VHousing_Pad_ButtonY_Released">
+		<GamePad Key="buttonY" Method="release"/>
+	</>
+	<Input Name="VHousing_Pad_ButtonA_Pressed">
+		<GamePad Key="buttonA" Method="press"/>
+		<GamePad Key="buttonA" Method="downonce"/>
+	</>
+	<Input Name="VHousing_Pad_ButtonA_Released">
+		<GamePad Key="buttonA" Method="release"/>
+	</>
+	<Input Name="VHousing_Pad_ButtonB_Pressed">
+		<GamePad Key="buttonB" Method="press"/>
+		<GamePad Key="buttonB" Method="downonce"/>
+	</>
+	<Input Name="VHousing_Pad_ButtonB_Released">
+		<GamePad Key="buttonB" Method="release"/>
+	</>
+	<Input Name="VHousing_Pad_ButtonLS_Pressed">
+		<GamePad Key="buttonLS" Method="press"/>
+		<GamePad Key="buttonLS" Method="downonce"/>
+	</>
+	<Input Name="VHousing_Pad_ButtonLS_Released">
+		<GamePad Key="buttonLS" Method="release"/>
+	</>
+	<Input Name="VHousing_Rotate_Left_Released">
+		<Mouse Key="mouseX1" Method="release"/>
+		<GamePad Key="buttonLB" Method="release"/>
+		<Keyboard Key="q" Method="release"/>
+	</>
+	<Input Name="VHousing_Rotate_Right_Released">
+		<Mouse Key="mouseX2" Method="release"/>
+		<GamePad Key="buttonRB" Method="release"/>
+		<Keyboard Key="e" Method="release"/>
+	</>
+	<Input Name="VHousing_Selected_Cancel_Released">
+		<GamePad Key="buttonB" Method="release"/>
+		<Keyboard Key="escape" Method="release"/>
+	</>
+	<Input Name="VHousing_Selected_Delete_Released">
+		<GamePad Key="buttonY" Method="release"/>
+		<Keyboard Key="f" Method="release"/>
+	</>
+	<Input Name="VHousing_Selected_Place_Pressed">
+		<Mouse Key="mouseL" Method="press"/>
+		<Mouse Key="mouseL" Method="downonce"/>
+		<GamePad Key="buttonA" Method="press"/>
+		<GamePad Key="buttonA" Method="downonce"/>
+		<Keyboard Key="space" Method="press"/>
+		<Keyboard Key="space" Method="downonce"/>
+	</>
+	<Input Name="VHousing_Selected_Place_Released">
+		<Mouse Key="mouseL" Method="release"/>
+		<GamePad Key="buttonA" Method="release"/>
+		<Keyboard Key="space" Method="release"/>
+	</>
+	<Input Name="VHousing_Selected_Place_DoubleClick">
+		<Mouse Key="mouseL" Method="doubleclick"/>
+		<GamePad Key="buttonA" Method="doubleclick"/>
+	</>
+	<Input Name="VHousing_Ceiling_Render_Released">
+		<Keyboard Key="insert" Method="release"/>
+		<GamePad Key="buttonLB" Method="release"/>
 	</>
 </>
-
 <InputGroup Name="CameraMove" LayerName="Camera">
 	<Input Name="CameraMoveA">
 		<KeyboardMouse Key="a" Method="press"/>
@@ -759,6 +919,7 @@
 	</>
 	<Input Name="CameraRotateRightStick">
 		<GamePad Key="rightstick" Method="analog"/>
+		<TouchScreen Key="GameTouchScreen_Background2" Method="analog" AnalogScaleX="0.100000" AnalogScaleY="-0.100000"/>
 	</>
 	<Input Name="RButtonPress">
 		<KeyboardMouse Key="mouseR" Method="press"/>
@@ -851,14 +1012,38 @@
 		<KeyboardMouse Key="r" Method="release"/>
 		<KeyboardMouse Key="mouseM" Method="release"/>
 	</>
-	<Input Name="Key_Housing_OpenManagementMenu">
-		<GamePad Key="buttonB" Method="release"/>
-		<KeyboardMouse Key="t" Method="release"/>
-	</>
 	<Input Name="Key_Housing_ChangeHouse">
 		<GamePad Key="buttonRS" Method="release"/>
 		<KeyboardMouse Key="f1" Method="release"/>
 	</>
+	<Input Name="Key_Housing_OpenRoofMode">
+		<GamePad Key="buttonRT" Method="press"/>
+		<GamePad Key="buttonRT" Method="downonce"/>
+		<KeyboardMouse Key="tab" Method="press"/>
+		<KeyboardMouse Key="tab" Method="downonce"/>
+	</>
+	<Input Name="Key_Housing_SwitchHousingRoom">
+		<GamePad Key="buttonRB" Method="downonce"/>
+		<GamePad Key="buttonLB" Method="downonce"/>
+		<KeyboardMouse Key="q" Method="downonce"/>
+		<KeyboardMouse Key="e" Method="downonce"/>
+	</>
+	<Input Name="Key_Housing_PlacePath">
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="downonce"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="press"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="release"/>
+		<KeyboardMouse Key="space" Method="downonce"/>
+		<KeyboardMouse Key="space" Method="press"/>
+		<KeyboardMouse Key="space" Method="release"/>
+		<KeyboardMouse Key="mouseL" Method="downonce"/>
+		<KeyboardMouse Key="mouseL" Method="press"/>
+		<KeyboardMouse Key="mouseL" Method="release"/>
+	</>
+	
+	<Input Name="Key_Housing_DemolishPath">
+		<Keyboard Key="k" Method="downonce"/>
+		<GamePad Key="padR" Method="downonce"/>
+	</>	
 
 		<Input Name="Key_Guard_Start" EnableBlockTrigger="True">
 			<GamePad Name="OverridePadKey" Key="buttonLB" Method="press"/>
@@ -1046,6 +1231,15 @@
 	<Input Name="Key_DialTurnRStop">
 		<GamePad Key="padR" Method="release"/>
 		<KeyboardMouse Key="d" Method="release"/>
+	</>
+
+	<Input Name="Key_Previous_Selection">
+		<GamePad Key="buttonLB" Method="downonce"/>
+		<KeyboardMouse Key="mouseL" Method="downonce"/>
+	</>
+	<Input Name="Key_Next_Selection">
+		<GamePad Key="buttonRB" Method="downonce"/>
+		<KeyboardMouse Key="mouseR" Method="downonce"/>
 	</>
 
 	<Input Name="Key_TurnPageBack">
@@ -1339,7 +1533,7 @@
 			<KeyboardMouse Name="OverrideKey" Key="mouseM" Method="press"/>
 			<KeyboardMouse Name="OverrideKey" Key="mouseM" Method="downonce"/>
 		</>
-		<Input Name="Key_Skill_16_Combo" KeepTriggered="0.15" ConsumeOnUse="True"
+		<Input Name="Key_Skill_16_Combo" ConsumeOnUse="True"
 			DoNotConsume="Key_Skill_16_Combo_Press">
 			<GamePad Name="OverridePadKey" Key="buttonRS" Method="downonce"/>
 			<KeyboardMouse Name="OverrideKey" Key="mouseM" Method="downonce"/>
@@ -1348,7 +1542,7 @@
 			<GamePad Name="OverridePadKey" Key="buttonRS" Method="press" Time="0.4"/>
 			<KeyboardMouse Name="OverrideKey" Key="mouseM" Method="press" Time="0.4"/>
 		</>
-		<Input Name="Key_Skill_16_Combo_Optional" KeepTriggered="0.15" ConsumeOnUse="True">
+		<Input Name="Key_Skill_16_Combo_Optional" ConsumeOnUse="True">
 			<GamePad Key="buttonLS" Method="downonce"/>
 			<KeyboardMouse Name="OverrideKey" Key="mouseM" Method="downonce"/>
 		</>
@@ -1494,7 +1688,7 @@
 			<KeyboardMouse Name="OverrideKey" Key="q" Method="press"/>
 		</>
 	<!-- 놓기 -->
-		<Input Name="Key_Climb_End" KeepTriggered="0.1" ConsumeOnUse="True">
+		<Input Name="Key_Climb_End">
 			<GamePad Name="OverridePadKey" Key="buttonB" Method="downonce"/>
 			<KeyboardMouse Name="OverrideKey" Key="r" Method="downonce"/>
 		</>
@@ -1960,6 +2154,10 @@
 		<GamePad Key="rightstick" Method="analog"/>
 		<KeyboardMouse Key="mouseMove mouseR" Method="analog press"/>
 	</>
+	<Input Name="Housing_Demolish_Cancel">
+		<GamePad Key="buttonB" Method="release"/>
+		<Keyboard Key="escape" Method="release"/>
+	</>
 	<!-- <Input Name="Key_Housing_Detail_Left"> -->
 		<!-- <GamePad Key="padL" Method="press"/> -->
 		<!-- <KeyboardMouse Key="a" Method="press"/> -->
@@ -2059,6 +2257,9 @@
 <InputGroup Name="PlayerCameraFunction" LayerName="Camera">
 	<Input Name="CameraDistance">
 		<KeyboardMouse Key="mouseWheel" Method="analog"/>
+	</>
+	<Input Name="CameraDistancePinch">
+		<TouchScreen Key="GameTouchScreen_Pinch2" Method="analog"/>
 	</>
 	<Input Name="CameraOffsetDown">
 		<KeyboardMouse Key="down" Method="press"/>

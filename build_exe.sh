@@ -1,2 +1,6 @@
 #!/usr/bin/env bash
-pyinstaller --onefile --windowed --name CrimsonKeyRebind rebind_crimson.py
+if [[ "$(uname -s)" == "Darwin" ]]; then
+    pyinstaller --windowed --name CrimsonKeyRebind rebind_crimson.py
+else
+    pyinstaller --onefile --windowed --name CrimsonKeyRebind rebind_crimson.py
+fi

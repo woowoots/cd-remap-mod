@@ -1,4 +1,3 @@
-"""Core modules for Crimson Desert key rebinding."""
 
 from .engine import generate_rebind_outputs
 from .models import SourceFile

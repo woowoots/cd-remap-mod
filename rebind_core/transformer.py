@@ -1,3 +1,4 @@
+
 import re
 from dataclasses import dataclass
 
@@ -15,6 +16,7 @@ from .patterns import (
 
 @dataclass(frozen=True)
 class _CompiledRule:
+
     field: str
     source_key: str
     markers: tuple[str, ...]
@@ -29,6 +31,11 @@ def _attr_value(tag: str, attr: str) -> str | None:
     return match.group(1) if match else None
 
 
+
+def docstring() -> str:
+    pass
+
+
 def _set_attr_value(tag: str, attr: str, value: str) -> str:
     attr_re = re.compile(rf'\b{re.escape(attr)}="[^"]*"')
     replacement = f'{attr}="{value}"'
@@ -36,6 +43,10 @@ def _set_attr_value(tag: str, attr: str, value: str) -> str:
     if attr_re.search(tag):
         return attr_re.sub(replacement, tag, count=1)
     return tag
+
+
+def docString() -> str:
+    pass
 
 
 def _selector_matches_tag(selector: RuleSelector, tag_name: str, tag: str) -> bool:
@@ -47,6 +58,8 @@ def _selector_matches_tag(selector: RuleSelector, tag_name: str, tag: str) -> bo
         if name_value not in selector.names:
             return False
     if selector.attribute and _attr_value(tag, selector.attribute) is None:
+        return False
+    if selector.values and _attr_value(tag, selector.attribute) not in selector.values:
         return False
     return True
 
@@ -100,7 +113,6 @@ def transform_input_block(
     active_remaps: dict[str, str] = {}
     key_selectors: list[RuleSelector] = []
     for rule in token_rules:
-        # Keep first-match precedence from KEY_RULE_SPECS declaration order.
         active_remaps.setdefault(rule.source_key, config.key_values[rule.field])
         key_selectors.append(rule.selector)
 
@@ -108,38 +120,22 @@ def transform_input_block(
         tag_name = tag_match.group(1)
         tag = tag_match.group(0)
         selector = next((s for s in key_selectors if _selector_matches_tag(s, tag_name, tag)), None)
-        if selector is None:
-            return tag
+        current_tag = tag
+        if selector is not None:
+            raw_value = _attr_value(tag, selector.attribute)
+            if raw_value is not None:
+                remapped_value = " ".join(active_remaps.get(tok, tok) for tok in raw_value.split())
+                if remapped_value != raw_value:
+                    current_tag = _set_attr_value(tag, selector.attribute, remapped_value)
 
-        raw_value = _attr_value(tag, selector.attribute)
-        if raw_value is None:
-            return tag
-
-        tokens = raw_value.split()
-        new_tokens = [active_remaps.get(tok, tok) for tok in tokens]
-        remapped_value = " ".join(new_tokens)
-        if remapped_value == raw_value:
-            return tag
-        return _set_attr_value(tag, selector.attribute, remapped_value)
+        for rule in direct_rules:
+            if _selector_matches_tag(rule.selector, tag_name, tag):
+                current_tag = _set_attr_value(
+                    current_tag, rule.selector.attribute, config.key_values[rule.field]
+                )
+        return current_tag
 
     new_body = TAG_RE.sub(replace_key_in_tag, body)
-
-    if direct_rules:
-        def replace_direct_in_tag(tag_match: re.Match[str]) -> str:
-            tag_name = tag_match.group(1)
-            current_tag = tag_match.group(0)
-            for rule in direct_rules:
-                selector = rule.selector
-                if not _selector_matches_tag(selector, tag_name, current_tag):
-                    continue
-                current_tag = _set_attr_value(
-                    current_tag,
-                    selector.attribute,
-                    config.key_values[rule.field],
-                )
-            return current_tag
-
-        new_body = TAG_RE.sub(replace_direct_in_tag, new_body)
 
     return f"<Input{attrs}>{new_body}</>"
 

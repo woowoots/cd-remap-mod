@@ -1,10 +1,10 @@
+
 import html
 import re
 
 from .models import ALLOW_CUSTOMIZE_DEFAULTS, KEY_RULE_SPECS
 from .patterns import ALLOW_CUSTOMIZE_SECTION_RE, KEYBOARD_MOUSE_KEY_RE
 
-# Explicit rule markers identify the primary customizable keyboard row.
 _PRIMARY_ROW_MARKERS = tuple(s.source_key for s in KEY_RULE_SPECS if s.primary_customize_marker)
 
 
@@ -101,6 +101,7 @@ def _prepend_unique_defaults(value: str) -> str:
 
 
 def patch_allow_customize(text: str) -> str:
+
     def replace_section(section_match: re.Match[str]) -> str:
         start_tag, body, end_tag = section_match.group(1), section_match.group(2), section_match.group(3)
 

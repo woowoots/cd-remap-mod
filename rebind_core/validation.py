@@ -18,10 +18,6 @@ _UNIQUE_GROUP_MESSAGES: dict[str, str] = {
         "The menu action key '{val}' is used for both '{other}' and '{field}'. "
         "Menu action slots must be unique."
     ),
-    "roll_evade": (
-        "The roll/evade key '{val}' is used for both '{other}' and '{field}'. "
-        "Roll/Evade keys must be unique."
-    ),
 }
 _DEFAULT_UNIQUE_GROUP_MESSAGE = (
     "The key '{val}' is used for both '{other}' and '{field}'. These fields must be unique."

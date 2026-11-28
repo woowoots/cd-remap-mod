@@ -1,0 +1,282 @@
+import json
+import os
+import sys
+from collections import defaultdict
+from typing import Any
+
+from PySide6.QtCore import QIODevice, QSaveFile
+
+from rebind_core.engine import generate_rebind_outputs
+from rebind_core.models import (
+    DEFAULTS, HOUSING_UI_GROUPS, KEY_RULE_SPECS, SECTION_BARBER, SECTION_CURSOR,
+    SECTION_HOUSING, SECTION_TRADE, SECTION_MINIGAME, SECTION_ROCK_PAPER,
+    SECTION_MILKING, SECTION_PINBALL, SECTION_CARD, SECTION_MINIGAME_COMBINATIONS, SECTION_CLAW,
+    SECTION_ARM_WRESTLING, SECTION_FISHING, ValidationType,
+)
+from rebind_core.parser import get_customizable_key_rows, get_customizable_keys, normalize_user_key
+from rebind_core.validation import validate_values
+
+
+OUTPUT_DIR_SEGMENTS = ("Movement_keys_rebind", "files", "0012", "ui")
+
+
+LAYOUT_VERSION = 1
+
+
+FALLBACK_AVAILABLE_KEYS = ["a", "d", "s", "w"]
+
+
+FALLBACK_AVAILABLE_ROWS = ["a d s w"]
+
+REMOVED_GIMMICK_FIELDS = frozenset({
+    "gimmick_a", "gimmick_b", "gimmick_x", "gimmick_y",
+    "gimmick_left", "gimmick_right", "gimmick_aim", "gimmick_camera",
+})
+REMOVED_GIMMICK_SECTION = "Gimmicks / interactive mechanics"
+
+
+SECTION_DESCRIPTIONS = {
+    "Movement keys": "Keep these four keys unique and separate from other groups.",
+    "Menu navigation": "Left and right must be different. These may overlap menu actions.",
+    "Menu navigation 2": "Keep these unique and separate from the other key groups.",
+    "Menu action keys": "Each slot must be unique. Actions may overlap menu navigation.",
+    "Axiom Force": "Set the hold duration in seconds. Use 0 to disable the hold.",
+    "Enter game": "Keyboard key used to continue from title and start-game prompts.",
+    SECTION_CURSOR: "Key 1 is a simultaneous combo; Key 2 is an alternative single key. Generic 'shift' is supported for the combo.",
+    SECTION_HOUSING: "Housing actions and controls.",
+    SECTION_TRADE: "Transfer items and choose the transfer modifier. Generic 'shift' is supported.",
+    SECTION_BARBER: "Toggle focused customization at the barber.",
+    SECTION_MINIGAME: "Controller letters identify the game's input buttons; their effects vary by minigame.",
+    SECTION_ROCK_PAPER: "The source files identify these inputs by controller button, not by choice.",
+    SECTION_CARD: "The source files identify these inputs by controller button; their effects may vary.",
+    SECTION_MINIGAME_COMBINATIONS: "Controller letters identify the game's input buttons.",
+    SECTION_CLAW: "Unspecified inputs are identified by their controller button.",
+}
+
+
+MINIGAME_SECTIONS = (SECTION_MINIGAME, *sorted(
+    (
+        SECTION_ROCK_PAPER, SECTION_MILKING, SECTION_PINBALL,
+        SECTION_CARD, SECTION_MINIGAME_COMBINATIONS, SECTION_CLAW,
+        SECTION_ARM_WRESTLING, SECTION_FISHING,
+    ),
+    key=str.casefold,
+))
+
+
+CONTEXT_SECTIONS = (
+    SECTION_TRADE, SECTION_HOUSING, *MINIGAME_SECTIONS,
+)
+
+
+def _base_dir() -> str:
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class RebindService:
+    def __init__(self, base_dir: str | None = None) -> None:
+        self.base_dir = base_dir or _base_dir()
+
+    def _available_key_state(self, source: str) -> dict[str, Any]:
+        if source and os.path.isfile(source):
+            with open(source, "r", encoding="utf-8") as source_file:
+                text = source_file.read()
+            keys = get_customizable_keys(text)
+            rows = get_customizable_key_rows(text)
+            return {
+                "keys": keys,
+                "rows": rows,
+                "notice": f"{len(keys)} usable keys loaded from inputmap.xml.",
+                "fallback": False,
+            }
+
+        return {
+            "keys": FALLBACK_AVAILABLE_KEYS.copy(),
+            "rows": FALLBACK_AVAILABLE_ROWS.copy(),
+            "notice": "Select inputmap.xml to load all usable keys. Only W, A, S, and D are available for now.",
+            "fallback": True,
+        }
+
+    def get_initial_state(self) -> dict[str, Any]:
+        vanilla_dir = os.path.join(self.base_dir, "vanilla_sources_files")
+        inputmap_path = os.path.join(vanilla_dir, "inputmap.xml")
+        inputmap_common_path = os.path.join(vanilla_dir, "inputmap_common.xml")
+        if not os.path.isfile(inputmap_path):
+            inputmap_path = ""
+        if not os.path.isfile(inputmap_common_path):
+            inputmap_common_path = ""
+
+        grouped_specs: dict[str, list[dict[str, str]]] = defaultdict(list)
+        housing_groups = {
+            field: title for title, fields in HOUSING_UI_GROUPS.items() for field in fields
+        }
+        for spec in KEY_RULE_SPECS:
+            grouped_specs[spec.ui_section].append(
+                {
+                    "field": spec.field,
+                    "label": spec.ui_label,
+                    "default": DEFAULTS[spec.field],
+                    "validation": spec.validation.value,
+                    "linked_to": spec.linked_to,
+                    "group": housing_groups[spec.field] if spec.ui_section == SECTION_HOUSING else "",
+                }
+            )
+
+        grouped_specs[SECTION_HOUSING].sort(
+            key=lambda field: (field["group"].casefold(), field["label"].casefold())
+        )
+        section_order = list(grouped_specs)
+        for title in (*CONTEXT_SECTIONS, SECTION_BARBER):
+            if title in section_order:
+                section_order.remove(title)
+        cursor_index = section_order.index(SECTION_CURSOR) + 1
+        section_order[cursor_index:cursor_index] = [
+            title for title in (SECTION_BARBER, *CONTEXT_SECTIONS) if title in grouped_specs
+        ]
+        sections = [
+            {
+                "title": title,
+                "description": SECTION_DESCRIPTIONS.get(title, ""),
+                "fields": fields,
+            }
+            for title in section_order
+            for fields in (grouped_specs[title],)
+        ]
+        return {
+            "sections": sections,
+            "values": DEFAULTS.copy(),
+            "inputmap_path": inputmap_path,
+            "inputmap_common_path": inputmap_common_path,
+            "output_dir": os.path.join(self.base_dir, *OUTPUT_DIR_SEGMENTS),
+            "available": self._available_key_state(inputmap_path),
+        }
+
+    def load_available_keys(self, source: str) -> dict[str, Any]:
+        if not isinstance(source, str):
+            raise TypeError("The inputmap path must be text.")
+        return self._available_key_state(source.strip())
+
+    def save_layout(
+        self, path: str, bindings: dict[str, str | list[str]], links: dict[str, bool]
+    ) -> None:
+        contents = json.dumps(
+            {"version": LAYOUT_VERSION, "bindings": bindings, "linked_categories": links},
+            ensure_ascii=False, indent=2,
+        ).encode("utf-8")
+        output = QSaveFile(path)
+        if not output.open(QIODevice.OpenModeFlag.WriteOnly):
+            raise OSError(output.errorString())
+        if output.write(contents) != len(contents):
+            message = output.errorString()
+            output.cancelWriting()
+            raise OSError(message)
+        if not output.commit():
+            raise OSError(output.errorString())
+
+    def load_layout(
+        self, path: str
+    ) -> tuple[dict[str, str | list[str]], dict[str, bool], int, bool]:
+        with open(path, "r", encoding="utf-8") as layout_file:
+            data = json.load(layout_file)
+        if not isinstance(data, dict) or set(data) != {"version", "bindings", "linked_categories"}:
+            raise ValueError("This is not a valid key layout file.")
+        if type(data["version"]) is not int or data["version"] != LAYOUT_VERSION:
+            raise ValueError(f"Unsupported layout version: {data['version']!r}.")
+        saved_bindings = data["bindings"]
+        saved_links = data["linked_categories"]
+        if not isinstance(saved_bindings, dict) or not isinstance(saved_links, dict):
+            raise ValueError("Layout bindings and linked categories must be objects.")
+        specs = {spec.field: spec for spec in KEY_RULE_SPECS}
+        link_sections = {spec.ui_section for spec in KEY_RULE_SPECS if spec.linked_to}
+        removed = bool(REMOVED_GIMMICK_FIELDS & set(saved_bindings) or REMOVED_GIMMICK_SECTION in saved_links)
+        unknown_bindings = set(saved_bindings) - set(specs) - REMOVED_GIMMICK_FIELDS
+        unknown_sections = set(saved_links) - link_sections - {REMOVED_GIMMICK_SECTION}
+        if unknown_bindings or unknown_sections:
+            unknown = sorted(unknown_bindings | unknown_sections)
+            raise ValueError(f"Unrecognized layout entries: {', '.join(unknown)}.")
+        bindings: dict[str, str | list[str]] = {}
+        for field, spec in specs.items():
+            if field not in saved_bindings:
+                bindings[field] = (
+                    DEFAULTS[field].split()
+                    if spec.validation == ValidationType.KEY_COMBO else DEFAULTS[field]
+                )
+                continue
+            value = saved_bindings[field]
+            if spec.validation == ValidationType.KEY_COMBO:
+                if not isinstance(value, list) or len(value) != 2 or not all(
+                    isinstance(token, str) for token in value
+                ):
+                    raise ValueError(f"'{spec.ui_label}' must contain two text fields.")
+            elif not isinstance(value, str):
+                raise ValueError(f"'{spec.ui_label}' must be text.")
+            bindings[field] = value
+        links: dict[str, bool] = {}
+        for section in link_sections:
+            value = saved_links.get(section, True)
+            if not isinstance(value, bool):
+                raise ValueError(f"The link setting for '{section}' must be true or false.")
+            links[section] = value
+        for spec in KEY_RULE_SPECS:
+            if (
+                spec.linked_to and links[spec.ui_section]
+                and spec.field in saved_bindings and spec.linked_to in saved_bindings
+                and bindings[spec.field] != bindings[spec.linked_to]
+            ):
+                raise ValueError(f"'{spec.ui_label}' does not match its linked menu key.")
+        missing = len(set(specs) - set(saved_bindings)) + len(link_sections - set(saved_links))
+        return bindings, links, missing, removed
+
+    def generate(
+        self,
+        values: dict[str, str],
+        inputmap_path: str,
+        inputmap_common_path: str,
+    ) -> dict[str, Any]:
+        if not isinstance(values, dict):
+            return {"ok": False, "error": "Key bindings were not received correctly."}
+
+        normalized_values: dict[str, str] = {}
+        for spec in KEY_RULE_SPECS:
+            value = values.get(spec.field, "")
+            if not isinstance(value, str):
+                return {"ok": False, "error": f"'{spec.ui_label}' must be text."}
+            normalized_values[spec.field] = (
+                " ".join(normalize_user_key(token) for token in value.split())
+                if spec.validation == ValidationType.KEY_COMBO else normalize_user_key(value)
+            )
+
+        for label, path in (
+            ("inputmap.xml", inputmap_path),
+            ("inputmap_common.xml", inputmap_common_path),
+        ):
+            if not isinstance(path, str) or not os.path.isfile(path):
+                return {"ok": False, "error": f"{label} was not found. Choose the correct source file and try again."}
+
+        with open(inputmap_path, "r", encoding="utf-8") as source_file:
+            available_keys = get_customizable_keys(source_file.read())
+
+        is_valid, message = validate_values(normalized_values, available_keys)
+        if not is_valid:
+            return {"ok": False, "error": message}
+
+        key_values = {spec.field: normalized_values[spec.field] for spec in KEY_RULE_SPECS}
+        inputmap_text, inputmap_common_text = generate_rebind_outputs(
+            inputmap_path,
+            inputmap_common_path,
+            key_values,
+        )
+
+        output_dir = os.path.join(self.base_dir, *OUTPUT_DIR_SEGMENTS)
+        os.makedirs(output_dir, exist_ok=True)
+        output_inputmap = os.path.join(output_dir, "inputmap.xml")
+        output_inputmap_common = os.path.join(output_dir, "inputmap_common.xml")
+
+        with open(output_inputmap, "w", encoding="utf-8") as output_file:
+            output_file.write(inputmap_text)
+        with open(output_inputmap_common, "w", encoding="utf-8") as output_file:
+            output_file.write(inputmap_common_text)
+
+        return {"ok": True, "files": [output_inputmap, output_inputmap_common]}

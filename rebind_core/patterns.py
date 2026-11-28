@@ -1,7 +1,7 @@
 
 import re
 
-INPUT_BLOCK_RE = re.compile(r"<Input\b([^>]*)>(.*?)<(?:/Input|/)>", re.DOTALL)
+INPUT_BLOCK_RE = re.compile(r"<Input\b([^>]*?)(?<!/)>(.*?)(<(?:/Input|/)>)", re.DOTALL)
 
 ALLOW_CUSTOMIZE_SECTION_RE = re.compile(
     r'(<AllowCustomizeInputKey>)(.*?)(</AllowCustomizeInputKey>)',

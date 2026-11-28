@@ -1,287 +1,39 @@
-
 import os
 import sys
-from collections import defaultdict
 from typing import Any
 
 from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent, QResizeEvent
+from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import (
-    QApplication,
-    QFrame,
-    QFileDialog,
-    QFormLayout,
-    QGridLayout,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QMainWindow,
-    QPushButton,
-    QScrollArea,
-    QSizePolicy,
-    QToolButton,
-    QVBoxLayout,
-    QWidget,
+    QApplication, QCheckBox, QFrame, QFileDialog, QFormLayout, QGridLayout,
+    QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
+    QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
-from rebind_core.engine import generate_rebind_outputs
-from rebind_core.models import (
-    DEFAULTS, KEY_RULE_SPECS, SECTION_BARBER, SECTION_CURSOR,
-    SECTION_HOUSING, SECTION_TRADE, ValidationType,
+from rebind_core.models import DEFAULTS, KEY_RULE_SPECS, ValidationType
+
+from .service import CONTEXT_SECTIONS, MINIGAME_SECTIONS, RebindService, _base_dir
+from .styles import STYLESHEET
+from .widgets import (
+    KEYBOARD_ROWS, KEYCAP_LABELS, MOUSE_KEYS, NAVIGATION_ROWS, NUMPAD_ROWS,
+    GeneratedDialog, KeycapRow,
 )
-from rebind_core.parser import get_customizable_key_rows, get_customizable_keys, normalize_user_key
-from rebind_core.validation import validate_values
-
-
-OUTPUT_DIR_SEGMENTS = ("Movement_keys_rebind", "files", "0012", "ui")
-FALLBACK_AVAILABLE_KEYS = ["a", "d", "s", "w"]
-FALLBACK_AVAILABLE_ROWS = ["a d s w"]
-SECTION_DESCRIPTIONS = {
-    "Movement keys": "Keep these four keys unique and separate from other groups.",
-    "Menu navigation": "Left and right must be different. These may overlap menu actions.",
-    "Menu navigation 2": "Keep these unique and separate from the other key groups.",
-    "Menu action keys": "Each slot must be unique. Actions may overlap menu navigation.",
-    "Roll/Evade": "These keys must be different and cannot overlap isolated groups.",
-    "Axiom Force": "Set the hold duration in seconds. Use 0 to disable the hold.",
-    "Enter game": "Keyboard key used to continue from title and start-game prompts.",
-    SECTION_CURSOR: "Key 1 is a simultaneous combo; Key 2 is an alternative single key. Generic 'shift' is supported for the combo.",
-    SECTION_HOUSING: "Housing demolition, ceiling visibility, and floor selection.",
-    SECTION_TRADE: "Transfer items and choose the transfer modifier. Generic 'shift' is supported.",
-    SECTION_BARBER: "Toggle focused customization at the barber.",
-}
-
-KEYBOARD_ROWS = (
-    ("escape", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"),
-    ("`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "+", "backspace"),
-    ("tab", "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "[", "]", "\\"),
-    ("caps", "a", "s", "d", "f", "g", "h", "j", "k", "l", ";", '"', "enter"),
-    ("lshift", "z", "x", "c", "v", "b", "n", "m", ",", ".", "/", "rshift"),
-    ("ctrl", "alt", "space", "rctrl"),
-)
-NAVIGATION_ROWS = (
-    ("insert", "home", "pageup"),
-    ("delete", "end", "pagedown"),
-    ("", "", ""),
-    ("", "up", ""),
-    ("left", "down", "right"),
-)
-NUMPAD_ROWS = (
-    ("num/", "num*", "num-", "num+"),
-    ("num7", "num8", "num9", ""),
-    ("num4", "num5", "num6", ""),
-    ("num1", "num2", "num3", ""),
-    ("num0", "", "num.", ""),
-)
-MOUSE_KEYS = ("mouseL", "mouseR", "mouseM", "mouseX1", "mouseX2")
-KEYCAP_LABELS = {
-    "escape": "Esc", "backspace": "Bksp", "lshift": "Shift", "rshift": "Shift",
-    "rctrl": "Ctrl", "pageup": "PgUp", "pagedown": "PgDn", "insert": "Ins",
-    "delete": "Del", "space": "Space",
-}
-
-
-def _base_dir() -> str:
-    if getattr(sys, "frozen", False):
-        return os.path.dirname(os.path.abspath(sys.executable))
-    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-
-class RebindService:
-
-    def __init__(self, base_dir: str | None = None) -> None:
-        self.base_dir = base_dir or _base_dir()
-
-    def _available_key_state(self, source: str) -> dict[str, Any]:
-        if source and os.path.isfile(source):
-            with open(source, "r", encoding="utf-8") as source_file:
-                text = source_file.read()
-            keys = get_customizable_keys(text)
-            rows = get_customizable_key_rows(text)
-            return {
-                "keys": keys,
-                "rows": rows,
-                "notice": f"{len(keys)} usable keys loaded from inputmap.xml.",
-                "fallback": False,
-            }
-
-        return {
-            "keys": FALLBACK_AVAILABLE_KEYS.copy(),
-            "rows": FALLBACK_AVAILABLE_ROWS.copy(),
-            "notice": "Select inputmap.xml to load all usable keys. Only W, A, S, and D are available for now.",
-            "fallback": True,
-        }
-
-    def get_initial_state(self) -> dict[str, Any]:
-        vanilla_dir = os.path.join(self.base_dir, "vanilla_sources_files")
-        inputmap_path = os.path.join(vanilla_dir, "inputmap.xml")
-        inputmap_common_path = os.path.join(vanilla_dir, "inputmap_common.xml")
-        if not os.path.isfile(inputmap_path):
-            inputmap_path = ""
-        if not os.path.isfile(inputmap_common_path):
-            inputmap_common_path = ""
-
-        grouped_specs: dict[str, list[dict[str, str]]] = defaultdict(list)
-        for spec in KEY_RULE_SPECS:
-            grouped_specs[spec.ui_section].append(
-                {
-                    "field": spec.field,
-                    "label": spec.ui_label,
-                    "default": DEFAULTS[spec.field],
-                    "validation": spec.validation.value,
-                }
-            )
-
-        sections = [
-            {
-                "title": title,
-                "description": SECTION_DESCRIPTIONS.get(title, ""),
-                "fields": fields,
-            }
-            for title, fields in grouped_specs.items()
-        ]
-        return {
-            "sections": sections,
-            "values": DEFAULTS.copy(),
-            "inputmap_path": inputmap_path,
-            "inputmap_common_path": inputmap_common_path,
-            "output_dir": os.path.join(self.base_dir, *OUTPUT_DIR_SEGMENTS),
-            "available": self._available_key_state(inputmap_path),
-        }
-
-    def load_available_keys(self, source: str) -> dict[str, Any]:
-        if not isinstance(source, str):
-            raise TypeError("The inputmap path must be text.")
-        return self._available_key_state(source.strip())
-
-    def generate(
-        self,
-        values: dict[str, str],
-        inputmap_path: str,
-        inputmap_common_path: str,
-    ) -> dict[str, Any]:
-        if not isinstance(values, dict):
-            return {"ok": False, "error": "Key bindings were not received correctly."}
-
-        normalized_values: dict[str, str] = {}
-        for spec in KEY_RULE_SPECS:
-            value = values.get(spec.field, "")
-            if not isinstance(value, str):
-                return {"ok": False, "error": f"'{spec.ui_label}' must be text."}
-            normalized_values[spec.field] = (
-                " ".join(normalize_user_key(token) for token in value.split())
-                if spec.validation == ValidationType.KEY_COMBO else normalize_user_key(value)
-            )
-
-        for label, path in (
-            ("inputmap.xml", inputmap_path),
-            ("inputmap_common.xml", inputmap_common_path),
-        ):
-            if not isinstance(path, str) or not os.path.isfile(path):
-                return {"ok": False, "error": f"{label} was not found. Choose the correct source file and try again."}
-
-        with open(inputmap_path, "r", encoding="utf-8") as source_file:
-            available_keys = get_customizable_keys(source_file.read())
-
-        is_valid, message = validate_values(normalized_values, available_keys)
-        if not is_valid:
-            return {"ok": False, "error": message}
-
-        key_values = {spec.field: normalized_values[spec.field] for spec in KEY_RULE_SPECS}
-        inputmap_text, inputmap_common_text = generate_rebind_outputs(
-            inputmap_path,
-            inputmap_common_path,
-            key_values,
-        )
-
-        output_dir = os.path.join(self.base_dir, *OUTPUT_DIR_SEGMENTS)
-        os.makedirs(output_dir, exist_ok=True)
-        output_inputmap = os.path.join(output_dir, "inputmap.xml")
-        output_inputmap_common = os.path.join(output_dir, "inputmap_common.xml")
-
-        with open(output_inputmap, "w", encoding="utf-8") as output_file:
-            output_file.write(inputmap_text)
-        with open(output_inputmap_common, "w", encoding="utf-8") as output_file:
-            output_file.write(inputmap_common_text)
-
-        return {"ok": True, "files": [output_inputmap, output_inputmap_common]}
-
-
-class KeycapRow(QWidget):
-
-    def __init__(self, keys: list[str], slots: tuple[str, ...] | None = None) -> None:
-        super().__init__()
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.keycaps: list[QLabel] = []
-        self.columns = 0
-        self.grid = QGridLayout(self)
-        self.grid.setContentsMargins(0, 0, 0, 0)
-        self.grid.setSpacing(3)
-        column = 0
-        for key in slots if slots is not None else keys:
-            span = 2 if slots is not None and len(slots) <= 6 else 1
-            if key == "space":
-                span = 4
-            if key not in keys:
-                self.grid.addWidget(QWidget(), 0, column, 1, span)
-                column += span
-                continue
-            cap = QLabel(KEYCAP_LABELS.get(key, key))
-            cap.setObjectName("keycap")
-            cap.setProperty("key", key)
-            cap.setToolTip(key)
-            cap.setTextFormat(Qt.TextFormat.PlainText)
-            cap.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            cap.setFixedHeight(22)
-            cap.setMinimumWidth(0)
-            cap.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-            self.keycaps.append(cap)
-            if slots is not None:
-                self.grid.addWidget(cap, 0, column, 1, span)
-                column += span
-        self.fixed_slots = slots is not None
-        if self.fixed_slots:
-            for column in range(14):
-                self.grid.setColumnStretch(column, 1)
-            self.setFixedHeight(22)
-        else:
-            self._reflow()
-
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        super().resizeEvent(event)
-        self._reflow()
-
-    def _reflow(self) -> None:
-        if self.fixed_slots:
-            return
-        columns = max(1, min(len(self.keycaps), (self.width() + 3) // 42))
-        if columns == self.columns:
-            return
-        for column in range(self.columns):
-            self.grid.setColumnStretch(column, 0)
-        while self.grid.count():
-            self.grid.takeAt(0)
-        for index, cap in enumerate(self.keycaps):
-            self.grid.addWidget(cap, index // columns, index % columns)
-        for column in range(columns):
-            self.grid.setColumnStretch(column, 1)
-        self.columns = columns
-        rows = (len(self.keycaps) + columns - 1) // columns
-        self.setFixedHeight(max(0, rows * 25 - 3))
 
 
 class RebindWindow(QMainWindow):
-
     def __init__(self, service: RebindService) -> None:
         super().__init__()
         self.service = service
         self.entries: dict[str, QLineEdit] = {}
         self.combo_entries: dict[str, QLineEdit] = {}
+        self.link_checks: dict[str, QCheckBox] = {}
+        self._layout_path = ""
         self._active_entry: QLineEdit | None = None
         self._original_value = ""
         self.setWindowTitle("Crimson Desert Key Rebind")
         self.setMinimumSize(460, 480)
         self.resize(760, 900)
-        self.setStyleSheet(_STYLESHEET)
+        self.setStyleSheet(STYLESHEET)
         self._build_ui()
         self._load_initial_state()
         app = QApplication.instance()
@@ -330,6 +82,8 @@ class RebindWindow(QMainWindow):
         return super().eventFilter(watched, event)
 
     def _begin_edit(self, entry: QLineEdit) -> None:
+        if not entry.isEnabled():
+            return
         if entry is not self._active_entry:
             self._finish_edit()
             self._active_entry = entry
@@ -368,6 +122,7 @@ class RebindWindow(QMainWindow):
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         self.setCentralWidget(scroll)
+        self.scroll = scroll
 
         content = QWidget()
         content.setObjectName("page")
@@ -385,8 +140,23 @@ class RebindWindow(QMainWindow):
         topbar.addWidget(brand)
         topbar.addWidget(title)
         topbar.addStretch(1)
-        topbar.addWidget(self._badge("LOCAL DESKTOP TOOL"))
+        self.load_layout_button = QPushButton("Load layout")
+        self.load_layout_button.setObjectName("outline-button")
+        self.load_layout_button.setEnabled(False)
+        self.load_layout_button.clicked.connect(self._load_layout)
+        topbar.addWidget(self.load_layout_button)
+        self.save_layout_button = QPushButton("Save layout")
+        self.save_layout_button.setObjectName("outline-button")
+        self.save_layout_button.setEnabled(False)
+        self.save_layout_button.clicked.connect(self._save_layout)
+        topbar.addWidget(self.save_layout_button)
         layout.addLayout(topbar)
+        self.layout_status = QLabel()
+        self.layout_status.setObjectName("layout-status")
+        self.layout_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.layout_status.setWordWrap(True)
+        self.layout_status.setVisible(False)
+        layout.addWidget(self.layout_status)
 
         self.inputmap_path = self._path_control("inputmap.xml", "inputmap")
         self.inputmap_common_path = self._path_control("inputmap_common.xml", "inputmap_common")
@@ -507,12 +277,6 @@ class RebindWindow(QMainWindow):
         label.setObjectName("eyebrow")
         return label
 
-    @staticmethod
-    def _badge(text: str) -> QLabel:
-        label = QLabel(text)
-        label.setObjectName("badge")
-        return label
-
     def _load_initial_state(self) -> None:
         try:
             state = self.service.get_initial_state()
@@ -524,20 +288,76 @@ class RebindWindow(QMainWindow):
         self.inputmap_common_path["input"].setText(state["inputmap_common_path"])
 
         for section in state["sections"]:
+            if section["title"] == MINIGAME_SECTIONS[0]:
+                heading = QLabel("MINIGAMES")
+                heading.setObjectName("category-group-heading")
+                self.bindings_layout.addWidget(heading)
             self._append_section(section)
 
+        for spec in KEY_RULE_SPECS:
+            if spec.linked_to:
+                self.entries[spec.linked_to].textChanged.connect(
+                    lambda _value, section=spec.ui_section: self._sync_section_links(section)
+                )
+        for section in self.link_checks:
+            self._sync_section_links(section)
+
+        self.load_layout_button.setEnabled(True)
+        self.save_layout_button.setEnabled(True)
         self._render_available_keys(state["available"])
         self._set_status(
             "Ready to configure." if not state["available"]["fallback"] else "Choose your vanilla source files to continue."
         )
 
     def _append_section(self, section: dict[str, Any]) -> None:
-        category = QLabel(f"◇   {section['title']}")
-        category.setObjectName("category-heading")
-        category.setWordWrap(True)
-        category.setToolTip(section["description"])
-        self.bindings_layout.addWidget(category)
+        title = section["title"]
+        rows_layout = self.bindings_layout
+        if title in CONTEXT_SECTIONS:
+            category = QToolButton()
+            category.setObjectName("category-toggle")
+            category.setText(title)
+            category.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            category.setArrowType(Qt.ArrowType.RightArrow)
+            category.setCheckable(True)
+            category.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            self.bindings_layout.addWidget(category)
+            rows = QWidget()
+            rows_layout = QVBoxLayout(rows)
+            rows_layout.setContentsMargins(0, 0, 0, 0)
+            rows_layout.setSpacing(0)
+            rows.setVisible(False)
+            self.bindings_layout.addWidget(rows)
+            category.toggled.connect(rows.setVisible)
+            category.toggled.connect(
+                lambda expanded, button=category: button.setArrowType(
+                    Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow
+                )
+            )
+            if any(field["linked_to"] for field in section["fields"]):
+                link_check = QCheckBox("Keep menu keys linked")
+                link_check.setChecked(True)
+                link_check.setToolTip("Linked keys follow menu bindings and cannot be edited separately.")
+                link_check.toggled.connect(lambda _checked, name=title: self._sync_section_links(name))
+                self.link_checks[title] = link_check
+                rows_layout.addWidget(link_check)
+            if section["description"]:
+                description = QLabel(section["description"])
+                description.setObjectName("category-description")
+                description.setWordWrap(True)
+                rows_layout.addWidget(description)
+        else:
+            category_label = QLabel(f"◇   {title}")
+            category_label.setObjectName("category-heading")
+            category_label.setWordWrap(True)
+            category_label.setToolTip(section["description"])
+            self.bindings_layout.addWidget(category_label)
+        previous_group = ""
         for field in section["fields"]:
+            if field["group"] and field["group"] != previous_group:
+                group_label = QLabel(field["group"])
+                group_label.setObjectName("binding-subheading")
+                rows_layout.addWidget(group_label)
+                previous_group = field["group"]
             row = QFrame()
             row.setObjectName("binding-row")
             row_layout = QHBoxLayout(row)
@@ -573,7 +393,19 @@ class RebindWindow(QMainWindow):
                 if field["validation"] == "non_negative_float":
                     entry.setPlaceholderText("Seconds")
                 row_layout.addWidget(entry)
-            self.bindings_layout.addWidget(row)
+            rows_layout.addWidget(row)
+
+    def _sync_section_links(self, section: str) -> None:
+        linked = self.link_checks[section].isChecked()
+        for spec in KEY_RULE_SPECS:
+            if spec.ui_section != section or not spec.linked_to:
+                continue
+            entry = self.entries[spec.field]
+            if linked:
+                if entry is self._active_entry:
+                    self._finish_edit()
+                entry.setText(self.entries[spec.linked_to].text())
+            entry.setEnabled(not linked)
 
     def _toggle_available_keys(self, expanded: bool) -> None:
         self.keys_details.setVisible(expanded)
@@ -666,8 +498,76 @@ class RebindWindow(QMainWindow):
             self.keyboard_layout.addWidget(KeycapRow(remaining))
         self.keys_notice.setText(state["notice"])
 
+    def _layout_feedback(self, message: str, kind: str, path: str = "") -> None:
+        self.layout_status.setText(message)
+        self.layout_status.setToolTip(path)
+        self.layout_status.setProperty("kind", kind)
+        self.layout_status.style().unpolish(self.layout_status)
+        self.layout_status.style().polish(self.layout_status)
+        self.layout_status.setVisible(True)
+
+    def _layout_error(self, message: str) -> None:
+        self._layout_feedback(message, "error")
+        QMessageBox.warning(self, "Layout error", message)
+
+    def _save_layout(self) -> None:
+        self._finish_edit()
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save key layout", self._layout_path or os.path.join(_base_dir(), "key-layout.json"),
+            "JSON files (*.json)",
+        )
+        if not path:
+            return
+        if not os.path.splitext(path)[1]:
+            path += ".json"
+        bindings: dict[str, str | list[str]] = {
+            field: [entry.text(), self.combo_entries[field].text()]
+            if field in self.combo_entries else entry.text()
+            for field, entry in self.entries.items()
+        }
+        links = {section: check.isChecked() for section, check in self.link_checks.items()}
+        try:
+            self.service.save_layout(path, bindings, links)
+        except (OSError, UnicodeError) as exc:
+            self._layout_error(f"Could not save layout: {exc}")
+            return
+        self._layout_path = path
+        self._layout_feedback(f"Layout saved: {os.path.basename(path)}", "success", path)
+
+    def _load_layout(self) -> None:
+        self._finish_edit()
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Load key layout", self._layout_path or _base_dir(), "JSON files (*.json)"
+        )
+        if not path:
+            return
+        try:
+            bindings, links, missing, removed_gimmicks = self.service.load_layout(path)
+        except (OSError, UnicodeError, ValueError) as exc:
+            self._layout_error(f"Could not load layout: {exc}")
+            return
+        for check in self.link_checks.values():
+            check.setChecked(False)
+        for field, value in bindings.items():
+            if isinstance(value, list):
+                self.entries[field].setText(value[0])
+                self.combo_entries[field].setText(value[1])
+            else:
+                self.entries[field].setText(value)
+        for section, linked in links.items():
+            self.link_checks[section].setChecked(linked)
+        self._layout_path = path
+        message = f"Layout loaded: {os.path.basename(path)}"
+        if missing:
+            message += f" ({missing} missing settings initialized from defaults or menu links.)"
+        if removed_gimmicks:
+            message += " Removed gimmick settings were ignored."
+        self._layout_feedback(message, "success", path)
+
     def _reset_defaults(self) -> None:
         self._finish_edit()
+        for check in self.link_checks.values():
+            check.setChecked(True)
         for field, value in DEFAULTS.items():
             if field in self.entries:
                 if field in self.combo_entries:
@@ -676,14 +576,15 @@ class RebindWindow(QMainWindow):
                     self.combo_entries[field].setText(second)
                 else:
                     self.entries[field].setText(value)
+        for section in self.link_checks:
+            self._sync_section_links(section)
         self._set_status("Default bindings restored.")
 
     def _generate(self) -> None:
+        scroll_position = self.scroll.verticalScrollBar().value()
         self._finish_edit()
         values = self._binding_values()
-        self.generate_button.setEnabled(False)
         self._set_status("Validating bindings and generating files…")
-        QApplication.processEvents()
         try:
             result = self.service.generate(
                 values,
@@ -693,16 +594,18 @@ class RebindWindow(QMainWindow):
         except (OSError, UnicodeError) as exc:
             self._set_status(f"Generation failed: {exc}", "error")
             return
-        finally:
-            self.generate_button.setEnabled(True)
-
         if not result["ok"]:
             self._set_status(result["error"], "error")
             return
         self._set_status(
-            f"Generated {result['files'][0]} and {result['files'][1]}. Run again to overwrite.",
+            "Mod files generated successfully.",
             "success",
         )
+        self.scroll.verticalScrollBar().setValue(scroll_position)
+        dialog = GeneratedDialog(self, result["files"])
+        dialog.exec()
+        dialog.deleteLater()
+        self.scroll.verticalScrollBar().setValue(scroll_position)
 
     def _set_status(self, message: str, kind: str = "info") -> None:
         self.status_label.setText(message)
@@ -718,90 +621,6 @@ class RebindWindow(QMainWindow):
             )
             for field, entry in self.entries.items()
         }
-
-
-_STYLESHEET = """
-QMainWindow, QWidget#page { background: #d4cfc5; color: #39352e; }
-QScrollArea#app-scroll { border: 0; background: #d4cfc5; }
-QLabel { background: transparent; }
-QLabel#brand-mark {
-    min-width: 40px; max-width: 40px; min-height: 40px; max-height: 40px;
-    border: 1px solid #c9c0b1; border-radius: 11px; background: #ded9cf;
-    color: #985b48; font-size: 15px; font-weight: 800; qproperty-alignment: AlignCenter;
-}
-QLabel#brand-title { color: #39352e; font-size: 12px; font-weight: 750; letter-spacing: 1px; }
-QLabel#badge {
-    padding: 7px 11px; border: 1px solid #c9c0b1; border-radius: 12px;
-    background: #ded9cf; color: #6b6051; font-size: 10px; font-weight: 700;
-}
-QLabel#eyebrow { color: #786b58; font-size: 10px; font-weight: 750; letter-spacing: 1px; }
-QLabel#muted-copy { color: #6b6051; font-size: 12px; }
-QLabel#section-heading { color: #39352e; font-size: 20px; font-weight: 720; }
-QFrame#card { border: 1px solid #c9c0b1; border-radius: 9px; background: #ded9cf; }
-QLabel#card-heading { color: #39352e; font-size: 14px; font-weight: 720; }
-QLabel#key-count {
-    color: #6b6051; font-size: 10px; font-weight: 700; padding: 4px 8px;
-}
-QFrame#keyboard-preview {
-    border: 1px solid #c9c0b1; border-radius: 7px; background: #ded9cf;
-}
-QLabel#keycap {
-    border: 1px solid #a99d8a; border-bottom: 2px solid #8e7e65;
-    border-radius: 4px; background: #beb5a5; color: #39352e;
-    font-family: Menlo, Consolas, monospace; font-size: 12px;
-}
-QToolButton#keys-toggle {
-    padding: 6px 4px; border: 0; background: transparent;
-    color: #594e40; font-size: 13px; font-weight: 600;
-}
-QToolButton#keys-toggle:hover { color: #804b3b; }
-QLabel#helper-copy { color: #6b6051; font-size: 11px; }
-QLabel#field-label { color: #594e40; font-size: 12px; font-weight: 650; }
-QLineEdit {
-    min-height: 36px; padding: 0 10px; border: 1px solid #a69780;
-    border-radius: 6px; background: #ded9cf; color: #39352e; font-size: 12px;
-}
-QLineEdit#key-input {
-    min-height: 24px; max-height: 24px; padding: 0 6px;
-    border: 1px solid #a69780; border-radius: 6px;
-    background: #ded9cf; font-family: Menlo, Consolas, monospace;
-    font-size: 13px; font-weight: 700;
-}
-QLineEdit:focus, QLineEdit#key-input:focus {
-    border: 2px solid #a57867; background: #e3ded4;
-}
-QPushButton {
-    min-height: 36px; padding: 0 12px; border: 1px solid #d2c5ac;
-    border-radius: 7px; background: #ded9cf; color: #594e40; font-size: 12px; font-weight: 700;
-}
-QPushButton:hover { border-color: #bcac90; background: #d7d1c6; }
-QPushButton#quiet-button { min-height: 34px; padding: 0 11px; }
-QPushButton#primary-button {
-    min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px;
-    background: #985b48; color: #f1ece3; font-size: 13px; font-weight: 750;
-}
-QPushButton#primary-button:hover { background: #804b3b; }
-QPushButton#primary-button:disabled { background: #b2988c; }
-QFrame#binding-list { border: 1px solid #c9c0b1; border-radius: 8px; background: #ded9cf; }
-QLabel#category-heading {
-    padding: 9px 16px; background: #6d6253; color: #f1ece3;
-    font-size: 13px; font-weight: 700;
-}
-QFrame#binding-row { background: #ded9cf; border: 0; border-bottom: 1px solid #d0c8ba; }
-QFrame#binding-row:hover { background: #d7d1c6; }
-QFrame#binding-row[active="true"] { background: #e3ded4; }
-QLabel#binding-name { color: #39352e; font-size: 13px; font-weight: 600; }
-QLabel#combo-separator { color: #594e40; font-size: 13px; font-weight: 700; }
-QLabel#status { color: #6b6051; font-size: 12px; }
-QLabel#status[kind="success"] { color: #2a8062; }
-QLabel#status[kind="error"] { color: #ae4239; }
-QScrollBar:vertical { width: 10px; margin: 0; background: transparent; }
-QScrollBar::handle:vertical { min-height: 24px; border-radius: 4px; background: #c7b89d; }
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-QScrollBar:horizontal { height: 10px; margin: 0; background: transparent; }
-QScrollBar::handle:horizontal { min-width: 24px; border-radius: 4px; background: #c7b89d; }
-QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
-"""
 
 
 def run_gui() -> None:

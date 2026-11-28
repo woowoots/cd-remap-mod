@@ -15,8 +15,6 @@ DEFAULTS = {
     "slot4": "f",
     "slot5": "t",
     "slot6": "g",
-    "roll_evade_key1": "alt",
-    "roll_evade_key2": "mouseX2",
     "axiom_force_hold_delay": "0.2",
     "enter_game": "a",
     "menu_left2": "z",
@@ -55,15 +53,18 @@ class RuleTarget:
     source_file: SourceFile
     markers: tuple[str, ...] = ()
     ignore: bool = False
+    exact_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class RuleSelector:
 
     tag: str = ""
+    tags: tuple[str, ...] = ()
     names: tuple[str, ...] = ()
     attribute: str = "Key"
     values: tuple[str, ...] = ()
+    token_values: bool = False
 
 
 def input_map(*markers: str, ignore: bool = False) -> RuleTarget:
@@ -74,6 +75,14 @@ def input_map_common(*markers: str, ignore: bool = False) -> RuleTarget:
     return RuleTarget(SourceFile.INPUTMAP_COMMON, markers=markers, ignore=ignore)
 
 
+def input_map_names(*names: str) -> RuleTarget:
+    return RuleTarget(SourceFile.INPUTMAP, exact_names=names)
+
+
+def input_map_common_names(*names: str) -> RuleTarget:
+    return RuleTarget(SourceFile.INPUTMAP_COMMON, exact_names=names)
+
+
 INPUT_GLOBAL = input_map()
 COMMON_GLOBAL = input_map_common()
 
@@ -81,7 +90,6 @@ GROUP_MOVEMENT = "movement"
 GROUP_MENU_NAV = "menu_nav"
 GROUP_MENU_NAV2 = "menu_nav2"
 GROUP_MENU_ACTION = "menu_action"
-GROUP_ROLL_EVADE = "roll_evade"
 
 ALL_GROUPS = ("*",)
 
@@ -102,6 +110,7 @@ class RuleSpec:
     ui_entry_sticky: str = ""
     extra_allowed_keys: tuple[str, ...] = ()
     isolated_from_groups: tuple[str, ...] = ()
+    linked_to: str = ""
 
     def __post_init__(self) -> None:
         if not isinstance(self.isolated_from_groups, tuple) or any(
@@ -116,16 +125,41 @@ SECTION_MOVEMENT = "Movement keys"
 SECTION_MENU_NAV = "Menu navigation"
 SECTION_MENU_NAV2 = "Menu navigation 2"
 SECTION_MENU_ACTION = "Menu action keys"
-SECTION_ROLL_EVADE = "Roll/Evade"
 SECTION_ENTER_GAME = "Enter game"
 SECTION_CURSOR = "Cursor"
 SECTION_HOUSING = "Housing"
-SECTION_TRADE = "Trade"
+SECTION_TRADE = "Trader"
 SECTION_BARBER = "Barber"
+SECTION_MINIGAME = "General minigames"
+SECTION_ROCK_PAPER = "Rock paper scissors"
+SECTION_MILKING = "Milking cow"
+SECTION_PINBALL = "Pinball"
+SECTION_CARD = "Card minigames"
+SECTION_MINIGAME_COMBINATIONS = "Minigame combinations"
+SECTION_CLAW = "Claw machine"
+SECTION_ARM_WRESTLING = "Arm wrestling"
+SECTION_FISHING = "Fishing"
+
+HOUSING_UI_GROUPS = {
+    "Building and objects": (
+        "housing_delete", "housing_delete_key", "housing_demolition", "housing_place",
+        "housing_placement_type", "housing_revert", "housing_roof", "housing_rotate_left",
+        "housing_rotate_right", "housing_wall",
+    ),
+    "Camera and modifiers": (
+        "housing_camera_modifier", "housing_ceiling", "housing_ctrl",
+        "housing_group_demolition_modifier", "housing_hide_filtered", "housing_shift",
+    ),
+    "Navigation and menus": (
+        "housing_cancel", "housing_category_next", "housing_category_previous",
+        "housing_change_house", "housing_floor_down", "housing_floor_up",
+        "housing_info_next", "housing_info_previous", "housing_menu", "housing_mode_change",
+        "housing_mouse_close", "housing_order",
+    ),
+}
 
 
 _MENU_SLOT_MARKERS = ("Key_MiniGame", "Key_Housing")
-_ROLL_EVADE_MARKERS = ("Key_Roll", "Key_Evade")
 _ENTER_GAME_TO_MENU_MARKERS = ("ContinueTitleView2", "StartGameOffLineMode2")
 _MENU_LEFT_MARKERS= ("CameraMoveQ", "Key_PadLeftRight", "RemoteCatch_Housing_ControlRotation_Left")
 _MENU_RIGHT_MARKERS = ("CameraMoveE", "Key_PadLeftRight", "RemoteCatch_Housing_ControlRotation_Right")
@@ -156,10 +190,6 @@ _menu_slots =  (
     input_map(*_MENU_SLOT_MARKERS), 
     COMMON_GLOBAL,
 )
-_roll_evade = (
-    input_map(*_ROLL_EVADE_MARKERS),
-    input_map_common(ignore=True),
-)
 _axiom_timer = (
     input_map("Key_Skill_11_Start"),
     input_map_common(ignore=True),
@@ -189,9 +219,7 @@ _trade_move_item = (input_map_common("TradeManagementMoveItem1"),)
 _trade_modifier = (input_map_common("TradeShiftDownonce", "TradeShiftRelease"),)
 _barber_focus = (input_map_common("BarberToggleShowOnlyFocusCustomizing"),)
 
-_key_selector = RuleSelector(attribute="Key")
-_override_selector_1 = RuleSelector(tag="KeyboardMouse", names=("OverrideKey1",), attribute="Key")
-_override_selector_2 = RuleSelector(tag="KeyboardMouse", names=("OverrideKey2",), attribute="Key")
+_key_selector = RuleSelector(tags=("Keyboard", "KeyboardMouse", "Mouse"), attribute="Key")
 _time_selector = RuleSelector(tag="KeyboardMouse", attribute="Time")
 _keyboard_mouse_global_selector = RuleSelector(tag="KeyboardMouse", attribute="Key")
 _cursor_combo_selector = RuleSelector(tag="KeyboardMouse", values=("ctrl shift",))
@@ -326,24 +354,6 @@ KEY_RULE_SPECS: tuple[RuleSpec, ...] = (
         ui_section=SECTION_MENU_ACTION,
         ui_label="Menu 6"),
     RuleSpec(
-        "roll_evade_key1",
-        targets=(_roll_evade),
-        selector=_override_selector_1,
-        unique_group=GROUP_ROLL_EVADE,
-        isolated_from_groups=ALL_GROUPS,
-        ui_section=SECTION_ROLL_EVADE,
-        ui_label="Key1",
-        ui_width=12),
-    RuleSpec(
-        "roll_evade_key2",
-        targets=(_roll_evade),
-        selector=_override_selector_2,
-        unique_group=GROUP_ROLL_EVADE,
-        isolated_from_groups=ALL_GROUPS,
-        ui_section=SECTION_ROLL_EVADE,
-        ui_label="Key2",
-        ui_width=12),
-    RuleSpec(
         "axiom_force_hold_delay",
         targets=(_axiom_timer),
         selector=_time_selector,
@@ -427,6 +437,190 @@ KEY_RULE_SPECS: tuple[RuleSpec, ...] = (
         ui_section=SECTION_BARBER,
         ui_label="Focused customization"),
 )
+
+
+# Context-specific rules match original input names and keys so they can override
+# the broad menu remaps without affecting another action using the same key.
+_CONTEXT_BINDINGS: tuple[tuple[str, str, str, str, str, tuple[RuleTarget, ...]], ...] = (
+    ("trade_move_two", "e", SECTION_TRADE, "Transfer multiple items", "slot2",
+     (input_map_common_names("TradeManagementMoveItem2"),)),
+    ("trade_move_all", "r", SECTION_TRADE, "Transfer all items", "slot3",
+     (input_map_common_names("TradeManagementMoveItemAll"),)),
+    ("trade_filter", "r", SECTION_TRADE, "World map filter", "slot3",
+     (input_map_common_names("TradeManagementSetWorldMapFilter"),)),
+    ("trade_previous", "z", SECTION_TRADE, "Previous inventory", "menu_left2",
+     (input_map_common_names("TradeManagementMovePrevInventory"),)),
+    ("trade_next", "c", SECTION_TRADE, "Next inventory", "menu_right2",
+     (input_map_common_names("TradeManagementMoveNextInventory"),)),
+    ("trade_close", "mouseX1", SECTION_TRADE, "Close trade", "",
+     (input_map_common_names("TradeManagementMouseClose"),)),
+
+    ("housing_wall", "home", SECTION_HOUSING, "Wall mode", "",
+     (input_map_names("VHousing_HomePressed", "VHousing_HomeReleased"),
+      input_map_common_names("VHousing_WallMode_UI"))),
+    ("housing_ctrl", "ctrl", SECTION_HOUSING, "Pick / object rotation modifier", "",
+     (input_map_names("VHousing_CtrlPressed", "VHousing_CtrlReleased", "Key_Housing_Pick",
+                      "VHousing_CursorObject_Rotate"),
+      input_map_common_names("VHousing_ObjectRotate_UI"))),
+    ("housing_shift", "shift", SECTION_HOUSING, "Shift modifier", "",
+     (input_map_names("VHousing_ShiftPressed", "VHousing_ShiftReleased"),)),
+    ("housing_info_previous", "[", SECTION_HOUSING, "Previous object information", "",
+     (input_map_names("VHousing_ObjectInfoPrev"),)),
+    ("housing_info_next", "]", SECTION_HOUSING, "Next object information", "",
+     (input_map_names("VHousing_ObjectInfoNext"),)),
+    ("housing_delete_key", "delete", SECTION_HOUSING, "Delete key", "",
+     (input_map_names("VHousing_DeleteReleased"),)),
+    ("housing_cancel", "escape", SECTION_HOUSING, "Cancel / close", "",
+     (input_map_names("VHousing_EscapeReleased", "VHousing_Selected_Cancel_Released",
+                      "Key_Housing_Cancel", "Housing_Demolish_Cancel"),
+      input_map_common_names("CloseHousing", "VHousing_Cancel_UI", "HousingDemolishCancel",
+                             "VHousing_Legacy_Cancel_UI"))),
+    ("housing_mouse_close", "mouseX1", SECTION_HOUSING, "Close housing (mouse)", "",
+     (input_map_common_names("MouseCloseHousing"),)),
+    ("housing_delete", "f", SECTION_HOUSING, "Delete / inventory", "slot4",
+     (input_map_names("VHousing_Selected_Delete_Released", "Key_Housing_PushInventory"),
+      input_map_common_names("VHousing_Delete_UI", "VHousing_Legacy_Delete_UI"))),
+    ("housing_mode_change", "f", SECTION_HOUSING, "Change housing mode", "slot4",
+     (input_map_common_names("HousingModeChange"),)),
+    ("housing_place", "space", SECTION_HOUSING, "Place / confirm", "",
+     (input_map_names("VHousing_Selected_Place_Pressed", "VHousing_Selected_Place_Released",
+                      "Key_Housing_Confirm", "Key_Housing_PlacePath"),
+      input_map_common_names("VHousing_Legacy_Apply_UI", "UseItem4", "ChangeHouse"))),
+    ("housing_menu", "r", SECTION_HOUSING, "Open menu", "slot3",
+     (input_map_names("Key_Housing_OpenMenu"), input_map_common_names("InstallOpenMenu_UI"))),
+    ("housing_revert", "r", SECTION_HOUSING, "Revert housing changes (confirmation)", "slot3",
+     (input_map_common_names("HousingConfirmModalRevert"),)),
+    ("housing_change_house", "f1", SECTION_HOUSING, "Change house", "",
+     (input_map_names("Key_Housing_ChangeHouse"), input_map_common_names("InstallChangeHouse_UI"))),
+    ("housing_roof", "tab", SECTION_HOUSING, "Roof mode", "",
+     (input_map_names("Key_Housing_OpenRoofMode"), input_map_common_names("HousingOpenRoofMode"))),
+    ("housing_rotate_left", "q", SECTION_HOUSING, "Rotate / previous room", "menu_left",
+     (input_map_names("VHousing_Rotate_Left_Released", "Key_Housing_SwitchHousingRoom",
+                      "RemoteCatch_Housing_ControlRotation_Left", "RemoteCatch_Housing_ControlRotation_UI"),
+      input_map_common_names("HousingSwitchRoom", "VHousing_Legacy_ObjectRotate_UI"))),
+    ("housing_rotate_right", "e", SECTION_HOUSING, "Rotate / next room", "menu_right",
+     (input_map_names("VHousing_Rotate_Right_Released", "Key_Housing_SwitchHousingRoom",
+                      "RemoteCatch_Housing_ControlRotation_Right", "RemoteCatch_Housing_ControlRotation_UI"),
+      input_map_common_names("HousingSwitchRoom", "VHousing_Legacy_ObjectRotate_UI"))),
+    ("housing_category_previous", "z", SECTION_HOUSING, "Previous category", "menu_left2",
+     (input_map_common_names("HousingCategoryPrev"),)),
+    ("housing_category_next", "c", SECTION_HOUSING, "Next category", "menu_right2",
+     (input_map_common_names("HousingCategoryNext"),)),
+    ("housing_order", "g", SECTION_HOUSING, "Change order / category", "slot6",
+     (input_map_common_names("HousingChangeOrder", "VHousing_CategoryChange_UI"),)),
+    ("housing_placement_type", "t", SECTION_HOUSING, "Change placement type", "slot5",
+     (input_map_common_names("HousingChangePlacementType"),)),
+    ("housing_hide_filtered", "h", SECTION_HOUSING, "Hide filtered objects", "",
+     (input_map_common_names("HousingHideFilteredObject"),)),
+    ("housing_camera_modifier", "lshift", SECTION_HOUSING, "Camera rotation modifier", "",
+     (input_map_names("RemoteCatch_Housing_ControlRotateCamera_UI"),)),
+    ("housing_group_demolition_modifier", "lshift", SECTION_HOUSING, "Group demolition modifier", "",
+     (input_map_common_names("VHousing_Demolish_Group_UI"),)),
+
+    ("minigame_key_a", "f", SECTION_MINIGAME, "Gameplay button (controller A)", "slot4",
+     (input_map_names("Key_MiniGame_A"),)),
+    ("minigame_key_b", "t", SECTION_MINIGAME, "Gameplay button (controller B)", "slot5",
+     (input_map_names("Key_MiniGame_B", "Key_MiniGame_Press_B"),)),
+    ("minigame_key_x", "e", SECTION_MINIGAME, "Gameplay button (controller X)", "slot2",
+     (input_map_names("Key_MiniGame_X"),)),
+    ("minigame_key_y", "r", SECTION_MINIGAME, "Gameplay button (controller Y)", "slot3",
+     (input_map_names("Key_MiniGame_Y"),)),
+    ("minigame_a", "e", SECTION_MINIGAME, "Minigame menu button (controller A)", "slot2",
+     (input_map_common_names("MiniGameInput_APress", "MiniGameInput_ARelease"),)),
+    ("minigame_b", "escape", SECTION_MINIGAME, "Minigame menu button (controller B)", "",
+     (input_map_common_names("MiniGameInput_BRelease"),)),
+    ("minigame_x", "u", SECTION_MINIGAME, "Minigame menu button (controller X / left)", "",
+     (input_map_common_names("MiniGameInput_XRelease", "MiniGameInput_DpadL_Release"),)),
+    ("minigame_y", "r", SECTION_MINIGAME, "Minigame menu button (controller Y)", "slot3",
+     (input_map_common_names("MiniGameInput_YRelease"),)),
+    ("minigame_guide_previous", "z", SECTION_MINIGAME, "Previous guide page", "menu_left2",
+     (input_map_common_names("MiniGameGuidePrevPage"),)),
+    ("minigame_guide_next", "c", SECTION_MINIGAME, "Next guide page", "menu_right2",
+     (input_map_common_names("MiniGameGuideNextPage"),)),
+    ("minigame_guide_close", "escape", SECTION_MINIGAME, "Close guide / leaderboard", "",
+     (input_map_common_names("MiniGameGuideClose", "MiniGameLeaderboardClose"),)),
+    ("minigame_leaderboard_name", "g", SECTION_MINIGAME, "Change leaderboard name", "slot6",
+     (input_map_common_names("MiniGameLeaderboardChangeName"),)),
+
+    ("rock_paper_a", "e", SECTION_ROCK_PAPER, "Controller A button", "slot2",
+     (input_map_common_names("RockPaperSciAPress"),)),
+    ("rock_paper_b", "escape", SECTION_ROCK_PAPER, "Controller B button", "",
+     (input_map_common_names("RockPaperSciBPress"),)),
+    ("rock_paper_x", "u", SECTION_ROCK_PAPER, "Controller X button", "",
+     (input_map_common_names("RockPaperSciXPress"),)),
+    ("rock_paper_y", "r", SECTION_ROCK_PAPER, "Controller Y button", "slot3",
+     (input_map_common_names("RockPaperSciYPress"),)),
+    ("milking_left", "z", SECTION_MILKING, "Left", "menu_left2",
+     (input_map_common_names("MilkingCowLTDownOnce", "MilkingCowLTRelease"),)),
+    ("milking_right", "c", SECTION_MILKING, "Right", "menu_right2",
+     (input_map_common_names("MilkingCowRTDownOnce", "MilkingCowRTRelease"),)),
+    ("milking_end", "escape", SECTION_MILKING, "End", "",
+     (input_map_common_names("MilkingCowEndButton"),)),
+    ("pinball_left", "z", SECTION_PINBALL, "Left flipper", "menu_left2",
+     (input_map_common_names("GimmickInput_PinballLeftDownOnce", "GimmickInput_PinballLeftRelease"),)),
+    ("pinball_right", "/", SECTION_PINBALL, "Right flipper", "",
+     (input_map_common_names("GimmickInput_PinballRightDownOnce", "GimmickInput_PinballRightRelease"),)),
+    ("pinball_launch", "space", SECTION_PINBALL, "Launch", "",
+     (input_map_common_names("GimmickInput_PinballLauchDownOnce", "GimmickInput_PinballLauchRelease"),)),
+    ("pinball_shake", "x", SECTION_PINBALL, "Shake", "",
+     (input_map_common_names("GimmickInput_PinballShakeDownOnce"),)),
+
+    ("card_combination", "z", SECTION_CARD, "Combination", "menu_left2",
+     (input_map_common_names("CardCombinationPress2"),)),
+    ("card_leaderboard", "x", SECTION_CARD, "Leaderboard", "",
+     (input_map_common_names("MiniGameOpenLeaderboard"),)),
+    ("card_a", "e", SECTION_CARD, "Controller A button", "slot2",
+     (input_map_common_names("CardMiniGameButtonA", "CardMiniGameButtonAPress",
+                             "CardMiniGameButtonA2"),)),
+    ("card_b", "escape", SECTION_CARD, "Controller B button", "",
+     (input_map_common_names("CardMiniGameButtonB", "CardMiniGameButtonB2"),)),
+    ("card_x", "t", SECTION_CARD, "Controller X button", "slot5",
+     (input_map_common_names("CardMiniGameButtonX", "CardMiniGamePressLSRS"),)),
+    ("card_y", "space", SECTION_CARD, "Controller Y button", "",
+     (input_map_common_names("CardMiniGameButtonY", "CardMiniGameButtonYPress"),)),
+    ("card_y2", "q", SECTION_CARD, "Controller Y button (alternative)", "slot1",
+     (input_map_common_names("CardMiniGameButtonY2"),)),
+    ("card_left", "q", SECTION_CARD, "Left bumper", "menu_left",
+     (input_map_common_names("CardMiniGamePressLB"),)),
+    ("minigame_combination1", "z", SECTION_MINIGAME_COMBINATIONS, "First combination", "menu_left2",
+     (input_map_common_names("MiniGameCombinationPress1"),)),
+    ("minigame_combination2", "x", SECTION_MINIGAME_COMBINATIONS, "Second combination", "",
+     (input_map_common_names("MiniGameCombinationPress2"),)),
+    ("minigame_combination_a", "e", SECTION_MINIGAME_COMBINATIONS, "Controller A button", "slot2",
+     (input_map_common_names("MiniGameWithActionButtonAPress", "MiniGameWithActionButtonA"),)),
+    ("minigame_combination_b", "escape", SECTION_MINIGAME_COMBINATIONS, "Controller B button", "",
+     (input_map_common_names("MiniGameWithActionButtonB"),)),
+    ("claw_a", "1", SECTION_CLAW, "Controller A button", "",
+     (input_map_common_names("ClawMachineMiniGameButtonA"),)),
+    ("claw_x", "2", SECTION_CLAW, "Drop claw (controller X)", "",
+     (input_map_common_names("ClawMachineMiniGameButtonX"),)),
+    ("claw_y", "3", SECTION_CLAW, "Shake machine (controller Y)", "",
+     (input_map_common_names("ClawMachineMiniGameButtonY"),)),
+    ("arm_wrestling_strength", "e", SECTION_ARM_WRESTLING, "Increase strength", "slot2",
+     (input_map_common_names("ArmWrestlingIncreaseStrength"),)),
+    ("arm_wrestling_skill", "t", SECTION_ARM_WRESTLING, "Skill", "slot5",
+     (input_map_common_names("ArmWrestlingSkill"),)),
+    ("fishing_end", "escape", SECTION_FISHING, "End fishing", "",
+     (input_map_common_names("FishingEndButton"),)),
+    ("fishing_reel", "space", SECTION_FISHING, "Reel", "",
+     (input_map_common_names("FishingReelPress"),)),
+)
+
+DEFAULTS.update({field: default for field, default, _, _, _, _ in _CONTEXT_BINDINGS})
+KEY_RULE_SPECS += tuple(
+    RuleSpec(
+        field,
+        targets=targets,
+        selector=RuleSelector(tags=("Keyboard", "KeyboardMouse"), values=(default,), token_values=True),
+        isolated_from_groups=(GROUP_MOVEMENT,),
+        extra_allowed_keys=("shift",) if default == "shift" else (),
+        ui_section=section,
+        ui_label=label,
+        linked_to=linked_to,
+    )
+    for field, default, section, label, linked_to, targets in _CONTEXT_BINDINGS
+)
+
 
 @dataclass(frozen=True)
 class RebindConfig:

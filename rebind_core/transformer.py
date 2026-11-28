@@ -20,6 +20,7 @@ class _CompiledRule:
     field: str
     source_key: str
     markers: tuple[str, ...]
+    exact_names: tuple[str, ...]
     selector: RuleSelector
 
 
@@ -53,14 +54,21 @@ def _selector_matches_tag(selector: RuleSelector, tag_name: str, tag: str) -> bo
 
     if selector.tag and selector.tag != tag_name:
         return False
+    if selector.tags and tag_name not in selector.tags:
+        return False
     if selector.names:
         name_value = _attr_value(tag, "Name")
         if name_value not in selector.names:
             return False
     if selector.attribute and _attr_value(tag, selector.attribute) is None:
         return False
-    if selector.values and _attr_value(tag, selector.attribute) not in selector.values:
-        return False
+    if selector.values:
+        value = _attr_value(tag, selector.attribute)
+        if selector.token_values:
+            if value is None or not any(token in selector.values for token in value.split()):
+                return False
+        elif value not in selector.values:
+            return False
     return True
 
 
@@ -80,6 +88,7 @@ _RULES_BY_SOURCE: dict[SourceFile, tuple[_CompiledRule, ...]] = {
             field=spec.field,
             source_key=spec.source_key,
             markers=target.markers,
+            exact_names=target.exact_names,
             selector=spec.selector,
         )
         for spec in KEY_RULE_SPECS
@@ -104,7 +113,8 @@ def transform_input_block(
     applicable_rules = tuple(
         rule
         for rule in _RULES_BY_SOURCE[source_file]
-        if _matches_markers(input_name, rule.markers)
+        if (not rule.exact_names or input_name in rule.exact_names)
+        and _matches_markers(input_name, rule.markers)
     )
 
     token_rules = [rule for rule in applicable_rules if rule.source_key]
@@ -130,14 +140,21 @@ def transform_input_block(
 
         for rule in direct_rules:
             if _selector_matches_tag(rule.selector, tag_name, tag):
-                current_tag = _set_attr_value(
-                    current_tag, rule.selector.attribute, config.key_values[rule.field]
-                )
+                value = config.key_values[rule.field]
+                if rule.selector.token_values:
+                    original = _attr_value(tag, rule.selector.attribute)
+                    current = _attr_value(current_tag, rule.selector.attribute)
+                    if original is not None and current is not None:
+                        value = " ".join(
+                            config.key_values[rule.field] if token in rule.selector.values else changed
+                            for token, changed in zip(original.split(), current.split())
+                        )
+                current_tag = _set_attr_value(current_tag, rule.selector.attribute, value)
         return current_tag
 
     new_body = TAG_RE.sub(replace_key_in_tag, body)
 
-    return f"<Input{attrs}>{new_body}</>"
+    return f"<Input{attrs}>{new_body}{match.group(3)}"
 
 
 def process_text(text: str, config: RebindConfig, source_file: SourceFile) -> str:

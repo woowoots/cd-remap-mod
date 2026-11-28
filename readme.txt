@@ -17,10 +17,20 @@ How to use
 
 3. Fill in the keys you want to use (for example Up = w, Left = a, etc.).
       Menu navigation keys (left/right) and menu slot keys are allowed to overlap by design.
-      Only movement keys (up/down/left/right) must be unique.
+      Movement keys must be unique and separate from the other bindings.
+      Housing, trade and minigame categories can be expanded or collapsed.
+      Housing controls are grouped by purpose and sorted by name.
+      "Keep menu keys linked" is enabled by default where available: linked
+      fields follow the menu keys and are disabled. Uncheck it to edit them
+      independently. Movement controls continue to follow the movement keys.
       Entered keys must be in the usable key list shown by the app.
+      Use "Save layout" to save all bindings and category link settings to a
+      JSON file, and "Load layout" to restore them later. Source file paths
+      are not included. New bindings in a later version use their defaults
+      or follow their linked menu keys. Removed gimmick settings in older
+      layouts are ignored and reported when loading.
 
-4. Click "Generate files".
+4. Click "Generate files". A confirmation pop-up appears when generation succeeds.
 
 5. The tool will overwrite the files inside:
       Movement_keys_rebind/files/0012/ui/inputmap.xml
@@ -32,5 +42,16 @@ Notes
 -----
 - w a s d become rebindable
 - The vanilla source files are never modified.
+- Some minigame inputs are identified only by their controller button because
+  their in-game function is not named in the source files.
+- The source files do not explicitly define housing Ctrl+Z / Ctrl+Y undo or
+  redo shortcuts.
 - Clicking "Generate files" again will overwrite the output files in Movement_keys_rebind.
 - Movement_keys_rebind is the folder you import into the mod manager.
+
+UI code structure
+-----------------
+- rebind_ui/app.py: main window, interactions, and startup.
+- rebind_ui/service.py: layout persistence and file generation.
+- rebind_ui/widgets.py: keyboard preview and confirmation dialog.
+- rebind_ui/styles.py: application stylesheet.

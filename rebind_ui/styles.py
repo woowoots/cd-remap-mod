@@ -7,6 +7,21 @@ keep those names in sync when changing either the widgets or the styles.
 STYLESHEET = """
 QMainWindow, QWidget#page { background: #d4cfc5; color: #39352e; }
 QScrollArea#app-scroll { border: 0; background: #d4cfc5; }
+QScrollArea#section-navigation, QWidget#section-navigation-content {
+    border: 0; background: #d4cfc5;
+}
+QFrame#section-navigation-line { border: 0; background: #b4a797; }
+QFrame#section-navigation-divider { border: 0; background: #a99d8a; }
+QToolButton#section-navigation-dot {
+    border: 0; padding: 0; background: transparent; color: #a99d8a; font-size: 18px;
+}
+QToolButton#section-navigation-dot:hover { color: #804b3b; }
+QToolButton#section-navigation-dot:checked { color: #985b48; }
+QToolButton#section-navigation-dot:focus { border: 1px solid #985b48; border-radius: 13px; }
+QLabel#section-navigation-label {
+    padding: 5px 9px; border: 1px solid #a99d8a; border-radius: 4px;
+    background: #ded9cf; color: #39352e; font-size: 12px;
+}
 QLabel { background: transparent; }
 QLabel#brand-mark {
     min-width: 40px; max-width: 40px; min-height: 40px; max-height: 40px;
@@ -42,7 +57,7 @@ QToolButton#keys-toggle {
     padding: 6px 4px; border: 0; background: transparent;
     color: #594e40; font-size: 13px; font-weight: 600;
 }
-QToolButton#keys-toggle:hover { color: #804b3b; }
+QToolButton#keys-toggle:hover { color: #804b3b; background: #e4ded4; border-radius: 4px; }
 QLabel#helper-copy { color: #6b6051; font-size: 11px; }
 QLabel#field-label { color: #594e40; font-size: 12px; font-weight: 650; }
 QLineEdit {
@@ -82,10 +97,17 @@ QToolButton#category-toggle {
     padding: 9px 16px; border: 0; background: #6d6253; color: #f1ece3;
     font-size: 13px; font-weight: 700; text-align: left;
 }
+QToolButton#category-toggle:hover { background: #807463; }
 QLabel#category-group-heading {
     padding: 9px 16px; background: #d4cfc5; color: #594e40;
     font-size: 11px; font-weight: 700;
 }
+QWidget#category-group-header { background: #d4cfc5; }
+QToolButton#category-group-action {
+    padding: 4px 6px; border: 0; border-radius: 4px; background: transparent;
+    color: #594e40; font-size: 11px; font-weight: 600;
+}
+QToolButton#category-group-action:hover { background: #e4ded4; color: #804b3b; }
 QLabel#category-description {
     padding: 3px 16px 8px; color: #6b6051; font-size: 11px;
 }
@@ -97,8 +119,8 @@ QCheckBox {
     padding: 7px 16px; color: #594e40; font-size: 12px;
 }
 QFrame#binding-row { background: #ded9cf; border: 0; border-bottom: 1px solid #d0c8ba; }
-QFrame#binding-row:hover { background: #d7d1c6; }
-QFrame#binding-row[active="true"] { background: #e3ded4; }
+QFrame#binding-row[editable="true"]:hover { background: #e8e3da; }
+QFrame#binding-row[editable="true"][active="true"] { background: #e3ded4; }
 QLabel#binding-name { color: #39352e; font-size: 13px; font-weight: 600; }
 QLabel#combo-separator { color: #594e40; font-size: 13px; font-weight: 700; }
 QLabel#status { color: #6b6051; font-size: 12px; }

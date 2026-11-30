@@ -7,17 +7,20 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLabel, QMessageBox, QToolButton
+from PySide6.QtCore import QPoint, QTimer, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QFrame, QLabel, QMessageBox, QToolButton
 
 from rebind_core.engine import generate_rebind_outputs
-from rebind_core.models import DEFAULTS, KEY_RULE_SPECS, RebindConfig, SECTION_HOUSING, SourceFile
+from rebind_core.models import (
+    DEFAULTS, KEY_RULE_SPECS, RebindConfig, SECTION_HOUSING, SourceFile, ValidationType,
+)
 from rebind_core.parser import get_customizable_keys
 from rebind_core.patterns import INPUT_BLOCK_RE, NAME_ATTR_RE
 from rebind_core.transformer import TAG_RE, _attr_value, process_text
 from rebind_core.validation import validate_values
 from rebind_ui.app import RebindWindow
-from rebind_ui.service import RebindService
+from rebind_ui.service import MINIGAME_SECTIONS, RebindService
 from rebind_ui.widgets import GeneratedDialog
 
 
@@ -45,8 +48,12 @@ class ContextBindingTests(unittest.TestCase):
                     with self.subTest(field=spec.field, source=target.source_file, name=name):
                         body = input_block(source_text[target.source_file], name)
                         self.assertTrue(any(
-                            tag.group(1) in spec.selector.tags
-                            and DEFAULTS[spec.field] in (_attr_value(tag.group(0), "Key") or "").split()
+                            tag.group(1) in (spec.selector.tags or (spec.selector.tag,))
+                            and (
+                                DEFAULTS[spec.field] == _attr_value(tag.group(0), "Key")
+                                if spec.validation == ValidationType.KEY_COMBO
+                                else DEFAULTS[spec.field] in (_attr_value(tag.group(0), "Key") or "").split()
+                            )
                             for tag in TAG_RE.finditer(body)
                         ))
 
@@ -124,6 +131,56 @@ class ContextBindingTests(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.assertIn(f'Key="{key}"', input_block(common, name))
+
+    def test_updated_housing_and_minigame_bindings(self) -> None:
+        values = DEFAULTS.copy()
+        values.update({
+            "housing_undo": "alt v",
+            "housing_redo": "ctrl b",
+            "housing_fill_path": "rshift mouseR",
+            "housing_paint_mode": "f2",
+            "housing_register": "v",
+            "housing_room_ceiling": "n",
+            "housing_up": "f3",
+            "housing_down": "f4",
+            "minigame_key_x": "v",
+            "card_combination_next": "b",
+            "arm_wrestling_qte": "n",
+        })
+        inputmap, common = generate_rebind_outputs(
+            str(SOURCES / "inputmap.xml"), str(SOURCES / "inputmap_common.xml"), values
+        )
+        for text, name, key in (
+            (inputmap, "VHousing_EditAction_Undo", "alt v"),
+            (inputmap, "VHousing_EditAction_Redo", "ctrl b"),
+            (inputmap, "Key_Housing_FillPath", "rshift mouseR"),
+            (inputmap, "VHousing_PaintFillModeChange", "f2"),
+            (inputmap, "Key_Housing_ChangeBrushSize", "f2"),
+            (inputmap, "VHousing_UpDownOnce", "f3"),
+            (inputmap, "VHousing_DownDownOnce", "f4"),
+            (inputmap, "Key_MiniGame_X", "v"),
+            (inputmap, "Key_MiniGame_Press_X", "v"),
+            (inputmap, "Key_MiniGame_Release_X", "v"),
+            (common, "VHousing_PaintFillModeChange_UI", "f2"),
+            (common, "HousingRegisterObject", "v"),
+            (common, "VHousing_RoomCeiling_UI", "n"),
+            (common, "CardCombinationPress3", "b"),
+            (common, "ArmWrestling_QTEPadADown", "n"),
+        ):
+            with self.subTest(name=name):
+                self.assertIn(f'Key="{key}"', input_block(text, name))
+        self.assertIn('Key="buttonLB buttonA"', input_block(inputmap, "Key_Housing_FillPath"))
+        self.assertIn('Key="ctrl"', input_block(inputmap, "VHousing_CtrlPressed"))
+        self.assertIn('Key="x"', input_block(common, "MiniGameOpenLeaderboard"))
+
+    def test_housing_combo_validation(self) -> None:
+        keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
+        values = DEFAULTS.copy()
+        self.assertTrue(validate_values(values, keys)[0])
+        for combo in ("ctrl", "ctrl ctrl", "ctrl notakey", "w z"):
+            with self.subTest(combo=combo):
+                values["housing_undo"] = combo
+                self.assertFalse(validate_values(values, keys)[0])
 
     def test_self_closing_input_references_are_not_treated_as_binding_blocks(self) -> None:
         values = DEFAULTS.copy()
@@ -221,6 +278,269 @@ class ContextBindingUiTests(unittest.TestCase):
         toggle.click()
         self.assertFalse(check.isVisible())
 
+    def test_minigame_group_controls_preserve_other_sections_and_bindings(self) -> None:
+        self.window.show()
+        self.app.processEvents()
+        context = {
+            button.text(): button for button in self.window.findChildren(QToolButton)
+            if button.objectName() == "category-toggle"
+        }
+        context[SECTION_HOUSING].setChecked(True)
+        context["Fishing"].setChecked(True)
+        bindings = self.window._binding_values()
+        links = {title: check.isChecked() for title, check in self.window.link_checks.items()}
+        for expanded, button in (
+            (True, self.window.expand_minigames_button),
+            (False, self.window.collapse_minigames_button),
+        ):
+            button.click()
+            self.app.processEvents()
+            for title in MINIGAME_SECTIONS:
+                self.assertEqual(context[title].isChecked(), expanded)
+                self.assertEqual(
+                    context[title].arrowType(),
+                    Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow,
+                )
+            self.assertTrue(context[SECTION_HOUSING].isChecked())
+            self.assertFalse(context["Trader"].isChecked())
+            self.assertEqual(self.window._binding_values(), bindings)
+            self.assertEqual(
+                {title: check.isChecked() for title, check in self.window.link_checks.items()}, links
+            )
+
+    def test_navigation_dots_jump_to_each_section_without_expanding(self) -> None:
+        self.window.show()
+        for _ in range(5):
+            self.app.processEvents()
+        expected = [
+            "Movement keys", "Menu", "Trader", SECTION_HOUSING,
+            "General minigames", "Arm wrestling", "Card minigames", "Claw machine",
+            "Fishing", "Milking cow", "Pinball", "Rock paper scissors",
+        ]
+        self.assertEqual([button.toolTip() for button, _target in self.window.navigation_items], expected)
+        dividers = self.window.navigation.findChildren(QFrame, "section-navigation-divider")
+        self.assertEqual(len(dividers), 2)
+        buttons = dict((button.toolTip(), button) for button, _target in self.window.navigation_items)
+        for divider, before, after in zip(
+            dividers, ("Menu", SECTION_HOUSING), ("Trader", "General minigames")
+        ):
+            self.assertGreater(divider.y(), buttons[before].geometry().bottom())
+            self.assertLess(divider.geometry().bottom(), buttons[after].y())
+        navigation = self.window.navigation
+        self.assertGreaterEqual(navigation.x(), self.window.scroll.geometry().right())
+        first = self.window.navigation_items[0][0]
+        last = self.window.navigation_items[-1][0]
+        ladder_center = (
+            first.mapTo(navigation.viewport(), QPoint()).y()
+            + last.mapTo(navigation.viewport(), QPoint()).y() + last.height()
+        ) / 2
+        self.assertAlmostEqual(ladder_center, navigation.viewport().height() / 2, delta=1)
+        viewport = self.window.scroll.viewport()
+        for button, target in self.window.navigation_items:
+            with self.subTest(section=button.toolTip()):
+                self.assertEqual(button.accessibleName(), button.toolTip())
+                button.click()
+                self.app.processEvents()
+                self.assertTrue(button.isChecked())
+                self.assertGreaterEqual(target.mapTo(viewport, QPoint()).y(), 0)
+                self.assertLess(target.mapTo(viewport, QPoint()).y(), viewport.height())
+                if isinstance(target, QToolButton):
+                    self.assertFalse(target.isChecked())
+
+    def test_navigation_follows_main_scroll_and_scrolls_independently(self) -> None:
+        self.window.resize(510, 480)
+        self.window.show()
+        for _ in range(5):
+            self.app.processEvents()
+        navigation = self.window.navigation
+        main_scrollbar = self.window.scroll.verticalScrollBar()
+        navigation_scrollbar = navigation.verticalScrollBar()
+        main_position = main_scrollbar.value()
+        navigation_scrollbar.setValue(navigation_scrollbar.maximum())
+        self.assertEqual(main_scrollbar.value(), main_position)
+
+        housing_button, housing = next(
+            item for item in self.window.navigation_items if item[0].toolTip() == SECTION_HOUSING
+        )
+        self.assertIsInstance(housing, QToolButton)
+        housing.click()
+        self.app.processEvents()
+        main_scrollbar.setValue(housing.mapTo(self.window.page, QPoint()).y() + 40)
+        self.assertTrue(housing_button.isChecked())
+        self.assertGreaterEqual(housing_button.mapTo(navigation.viewport(), QPoint()).y(), 0)
+        navigation_position = navigation.mapTo(self.window, QPoint())
+        main_scrollbar.setValue(main_scrollbar.maximum())
+        self.assertTrue(self.window.navigation_items[-1][0].isChecked())
+        last_button = self.window.navigation_items[-1][0]
+        self.assertLess(
+            last_button.mapTo(navigation.viewport(), QPoint()).y(), navigation.viewport().height()
+        )
+        self.assertEqual(navigation.mapTo(self.window, QPoint()), navigation_position)
+        fishing_button, fishing = next(
+            item for item in self.window.navigation_items if item[0].toolTip() == "Fishing"
+        )
+        self.assertIsInstance(fishing, QToolButton)
+        navigation.ensureWidgetVisible(fishing_button)
+        QTest.mouseClick(fishing_button, Qt.MouseButton.LeftButton)
+        self.assertTrue(fishing_button.isChecked())
+        self.assertTrue(housing.isChecked())
+        self.assertFalse(fishing.isChecked())
+        self.assertGreaterEqual(fishing.mapTo(self.window.scroll.viewport(), QPoint()).y(), 0)
+        first_button, _target = self.window.navigation_items[0]
+        navigation.ensureWidgetVisible(first_button)
+        first_button.setFocus()
+        QTest.keyClick(first_button, Qt.Key.Key_Space)
+        self.assertTrue(first_button.isChecked())
+
+    def test_navigation_hover_label_is_immediate_and_aligned_with_dot(self) -> None:
+        self.window.show()
+        self.app.processEvents()
+        button = self.window.navigation_items[4][0]
+        QTest.mouseMove(self.window, QPoint(0, 0))
+        self.app.processEvents()
+        QTest.mouseMove(button, button.rect().center())
+        label = self.window.navigation_label
+        self.assertTrue(label.isVisible())
+        self.assertEqual(label.text(), button.toolTip())
+        dot_center = button.mapTo(self.window, QPoint(0, button.height() // 2))
+        self.assertAlmostEqual(label.y() + label.height() / 2, dot_center.y(), delta=1)
+        self.assertLess(label.geometry().right(), dot_center.x())
+        QTest.mouseMove(self.window, QPoint(0, 0))
+        self.assertFalse(label.isVisible())
+
+    def test_general_minigames_dot_shows_group_controls(self) -> None:
+        self.window.show()
+        self.app.processEvents()
+        self.window.expand_minigames_button.click()
+        self.app.processEvents()
+        button, target = next(
+            item for item in self.window.navigation_items if item[0].toolTip() == "General minigames"
+        )
+        button.click()
+        self.app.processEvents()
+        viewport = self.window.scroll.viewport()
+        self.assertEqual(self.window.minigames_header.mapTo(viewport, QPoint()).y(), 16)
+        for control in (self.window.expand_minigames_button, self.window.collapse_minigames_button):
+            self.assertGreaterEqual(control.mapTo(viewport, QPoint()).y(), 0)
+            self.assertLess(control.mapTo(viewport, QPoint()).y() + control.height(), viewport.height())
+        self.assertTrue(button.isChecked())
+        self.assertTrue(target.isChecked())
+
+    def test_toggling_category_keeps_header_stable_during_layout(self) -> None:
+        self.window.show()
+        toggle = next(
+            button for button in self.window.findChildren(QToolButton)
+            if button.objectName() == "category-toggle" and button.text() == SECTION_HOUSING
+        )
+        for width, height in ((760, 900), (460, 480)):
+            self.window.resize(width, height)
+            self.app.processEvents()
+            self.window.scroll.ensureWidgetVisible(toggle, 0, 100)
+            self.app.processEvents()
+            scrollbar = self.window.scroll.verticalScrollBar()
+            original_scroll = scrollbar.value()
+            original_y = toggle.mapTo(self.window.scroll.viewport(), QPoint()).y()
+            for expanded in (True, False):
+                with self.subTest(width=width, expanded=expanded):
+                    toggle.click()
+                    for _ in range(5):
+                        self.app.processEvents()
+                        self.assertEqual(scrollbar.value(), original_scroll)
+                        self.assertEqual(toggle.mapTo(self.window.scroll.viewport(), QPoint()).y(), original_y)
+
+    def test_fishing_toggle_keeps_previous_header_stable_immediately(self) -> None:
+        self.window.show()
+        buttons = {
+            button.text(): button for button in self.window.findChildren(QToolButton)
+            if button.objectName() == "category-toggle"
+        }
+        fishing = buttons["Fishing"]
+        previous = buttons["Claw machine"]
+        viewport = self.window.scroll.viewport()
+        for width, height in ((760, 900), (460, 480)):
+            self.window.resize(width, height)
+            for _ in range(5):
+                self.app.processEvents()
+            self.window.scroll.ensureWidgetVisible(fishing, 0, 100)
+            self.app.processEvents()
+            original = [
+                (button.mapTo(viewport, QPoint()).y(), button.height())
+                for button in (previous, fishing)
+            ]
+            original_scroll = self.window.scroll.verticalScrollBar().value()
+            for expanded in (True, False):
+                with self.subTest(width=width, expanded=expanded):
+                    QTest.mouseClick(fishing, Qt.MouseButton.LeftButton)
+                    for _ in range(6):
+                        self.assertEqual(self.window.scroll.verticalScrollBar().value(), original_scroll)
+                        self.assertEqual(
+                            [(button.mapTo(viewport, QPoint()).y(), button.height())
+                             for button in (previous, fishing)],
+                            original,
+                        )
+                        self.app.processEvents()
+
+    def test_clickable_bars_signal_interaction(self) -> None:
+        self.window.show()
+        self.app.processEvents()
+        toggle = next(
+            button for button in self.window.findChildren(QToolButton)
+            if button.objectName() == "category-toggle" and button.text() == "Pinball"
+        )
+        self.window.scroll.ensureWidgetVisible(toggle)
+        self.app.processEvents()
+        self.assertEqual(toggle.cursor().shape(), Qt.CursorShape.PointingHandCursor)
+        QTest.mouseMove(self.window, QPoint(0, 0))
+        self.app.processEvents()
+        background = toggle.grab().toImage().pixelColor(toggle.width() - 5, toggle.height() // 2)
+        QTest.mouseMove(toggle, QPoint(toggle.width() - 5, toggle.height() // 2))
+        self.app.processEvents()
+        hovered = toggle.grab().toImage().pixelColor(toggle.width() - 5, toggle.height() // 2)
+        self.assertGreater(hovered.lightness(), background.lightness())
+        QTest.mouseClick(toggle, Qt.MouseButton.LeftButton, pos=QPoint(toggle.width() - 5, toggle.height() // 2))
+        self.assertTrue(toggle.isChecked())
+
+        entry = self.window.entries["pinball_left"]
+        row = entry.parentWidget()
+        self.window.scroll.ensureWidgetVisible(row)
+        self.app.processEvents()
+        self.assertFalse(entry.isEnabled())
+        self.assertNotEqual(row.cursor().shape(), Qt.CursorShape.PointingHandCursor)
+        QTest.mouseMove(self.window, QPoint(0, 0))
+        self.app.processEvents()
+        disabled_color = row.grab().toImage().pixelColor(5, row.height() // 2)
+        QTest.mouseMove(row, QPoint(5, row.height() // 2))
+        self.app.processEvents()
+        self.assertEqual(row.grab().toImage().pixelColor(5, row.height() // 2), disabled_color)
+        self.window.link_checks["Pinball"].setChecked(False)
+        self.assertEqual(row.cursor().shape(), Qt.CursorShape.PointingHandCursor)
+        self.assertEqual(entry.cursor().shape(), Qt.CursorShape.PointingHandCursor)
+        QTest.mouseMove(self.window, QPoint(0, 0))
+        self.app.processEvents()
+        background = row.grab().toImage().pixelColor(5, row.height() // 2)
+        QTest.mouseMove(row, QPoint(5, row.height() // 2))
+        self.app.processEvents()
+        hovered = row.grab().toImage().pixelColor(5, row.height() // 2)
+        self.assertGreater(hovered.lightness(), background.lightness())
+        label = row.findChild(QLabel, "binding-name")
+        self.assertEqual(label.cursor().shape(), Qt.CursorShape.PointingHandCursor)
+        QTest.mouseMove(label)
+        self.app.processEvents()
+        self.assertGreater(
+            row.grab().toImage().pixelColor(5, row.height() // 2).lightness(),
+            background.lightness(),
+        )
+        QTest.mouseClick(label, Qt.MouseButton.LeftButton)
+        self.assertIs(self.window._active_entry, entry)
+        self.assertEqual(entry.cursor().shape(), Qt.CursorShape.IBeamCursor)
+        self.window.entries["menu_left2"].setText("v")
+        self.assertEqual(entry.cursor().shape(), Qt.CursorShape.IBeamCursor)
+        self.window._finish_edit()
+        self.assertEqual(entry.cursor().shape(), Qt.CursorShape.PointingHandCursor)
+        self.window.link_checks["Pinball"].setChecked(True)
+        self.assertNotEqual(row.cursor().shape(), Qt.CursorShape.PointingHandCursor)
+        self.assertEqual(self.window.keys_toggle.cursor().shape(), Qt.CursorShape.PointingHandCursor)
+
     def test_general_minigames_come_first_after_housing(self) -> None:
         sections = self.window.service.get_initial_state()["sections"]
         titles = [section["title"] for section in sections]
@@ -229,6 +549,121 @@ class ContextBindingUiTests(unittest.TestCase):
         minigames = titles[cursor + 4:]
         self.assertEqual(minigames[0], "General minigames")
         self.assertEqual(minigames[1:], sorted(minigames[1:], key=str.casefold))
+
+    def test_combination_actions_are_nested_with_independent_links(self) -> None:
+        sections = self.window.service.get_initial_state()["sections"]
+        self.assertNotIn("Minigame combinations", [section["title"] for section in sections])
+        general = next(section for section in sections if section["title"] == "General minigames")
+        self.assertEqual(
+            [field["field"] for field in general["fields"] if field["group"] == "Combination actions"],
+            ["minigame_combination1", "minigame_combination2",
+             "minigame_combination_a", "minigame_combination_b"],
+        )
+        self.window.show()
+        self.app.processEvents()
+        toggle = next(
+            button for button in self.window.findChildren(QToolButton)
+            if button.objectName() == "category-toggle" and button.text() == "General minigames"
+        )
+        toggle.click()
+        self.assertTrue(self.window.link_checks["Minigame combinations"].isVisible())
+        self.assertTrue(any(
+            label.text() == "Combination actions" and label.isVisible()
+            for label in self.window.findChildren(QLabel, "binding-subheading")
+        ))
+        self.window.link_checks["Minigame combinations"].setChecked(False)
+        self.window.entries["minigame_combination1"].setText("b")
+        self.window.entries["menu_left2"].setText("v")
+        self.assertEqual(self.window.entries["minigame_combination1"].text(), "b")
+        self.assertTrue(self.window.link_checks["General minigames"].isChecked())
+        self.assertFalse(self.window.entries["minigame_a"].isEnabled())
+        result = self.window.service.generate(
+            self.window._binding_values(),
+            str(SOURCES / "inputmap.xml"),
+            str(SOURCES / "inputmap_common.xml"),
+        )
+        self.assertTrue(result["ok"], result.get("error"))
+        common = Path(result["files"][1]).read_text(encoding="utf-8")
+        self.assertIn('Key="b"', input_block(common, "MiniGameCombinationPress1"))
+        self.assertIn('Key="v"', input_block(common, "MiniGameGuidePrevPage"))
+
+    def test_combination_link_setting_survives_layout_round_trip(self) -> None:
+        path = str(Path(self.directory.name) / "layout.json")
+        self.window.link_checks["Minigame combinations"].setChecked(False)
+        self.window.entries["minigame_combination1"].setText("b")
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(path, "")):
+            self.window._save_layout()
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        self.assertFalse(data["linked_categories"]["Minigame combinations"])
+        self.window._reset_defaults()
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(path, "")):
+            self.window._load_layout()
+        self.assertTrue(self.window.link_checks["General minigames"].isChecked())
+        self.assertFalse(self.window.link_checks["Minigame combinations"].isChecked())
+        self.assertEqual(self.window.entries["minigame_combination1"].text(), "b")
+        self.assertTrue(self.window.entries["minigame_combination1"].isEnabled())
+        self.window.link_checks["General minigames"].setChecked(False)
+        self.window.link_checks["Minigame combinations"].setChecked(True)
+        self.window.entries["minigame_a"].setText("b")
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(path, "")):
+            self.window._save_layout()
+        self.window._reset_defaults()
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(path, "")):
+            self.window._load_layout()
+        self.assertFalse(self.window.link_checks["General minigames"].isChecked())
+        self.assertTrue(self.window.link_checks["Minigame combinations"].isChecked())
+        self.assertEqual(self.window.entries["minigame_a"].text(), "b")
+        self.assertEqual(self.window.entries["minigame_combination_a"].text(), "e")
+        self.assertFalse(self.window.entries["minigame_combination_a"].isEnabled())
+
+    def test_minigame_labels_do_not_include_default_keys(self) -> None:
+        sections = self.window.service.get_initial_state()["sections"]
+        minigames = [section for section in sections if section["title"] in MINIGAME_SECTIONS]
+        fields = {field["field"]: field for section in minigames for field in section["fields"]}
+        self.assertEqual(fields["card_a"]["label"], "Card action 1")
+        self.assertEqual(fields["card_y2"]["label"], "Card action 3 - alternative")
+        self.assertEqual(fields["rock_paper_b"]["label"], "Cancel / close")
+        for field in fields.values():
+            self.assertNotIn("controller", field["label"].casefold())
+            self.assertNotIn("(default ", field["label"].casefold())
+        self.assertEqual(fields["claw_x"]["label"], "Drop claw")
+        self.window.entries["slot2"].setText("v")
+        self.assertEqual(self.window.entries["card_a"].text(), "v")
+        label = self.window.entries["card_a"].parentWidget().findChild(QLabel, "binding-name")
+        self.assertEqual(label.text(), "Card action 1")
+
+    def test_minigame_end_actions_are_last_and_other_actions_renumbered(self) -> None:
+        sections = self.window.service.get_initial_state()["sections"]
+        minigames = [section for section in sections if section["title"] in MINIGAME_SECTIONS]
+        for section in minigames:
+            groups: dict[str, list[dict[str, str]]] = {}
+            for field in section["fields"]:
+                groups.setdefault(field["group"], []).append(field)
+                if field["default"] == "escape" and section["title"] != "General minigames":
+                    self.assertEqual(field["label"], "Cancel / close", field["field"])
+            for fields in groups.values():
+                ends = [index for index, field in enumerate(fields) if field["default"] == "escape"]
+                if ends:
+                    self.assertEqual(ends, list(range(ends[0], len(fields))))
+        general = next(section for section in minigames if section["title"] == "General minigames")
+        main_fields = [field for field in general["fields"] if not field["group"]]
+        self.assertEqual(
+            [field["field"] for field in main_fields[-2:]],
+            ["minigame_b", "minigame_guide_close"],
+        )
+        self.assertEqual(main_fields[-1]["label"], "Close guide or leaderboard")
+        self.assertEqual(general["fields"][len(main_fields)]["group"], "Combination actions")
+        rock = next(section for section in minigames if section["title"] == "Rock paper scissors")
+        self.assertEqual([field["label"] for field in rock["fields"]], [
+            "Action 1", "Action 2", "Action 3", "Cancel / close",
+        ])
+        card = next(section for section in minigames if section["title"] == "Card minigames")
+        self.assertEqual([field["label"] for field in card["fields"] if field["field"].startswith("card_")][-6:], [
+            "Card action 1", "Card action 2", "Card action 3",
+            "Card action 3 - alternative", "Card action 4", "Cancel / close",
+        ])
+        fishing = next(section for section in minigames if section["title"] == "Fishing")
+        self.assertEqual([field["label"] for field in fishing["fields"]], ["Reel", "Cancel / close"])
 
     def test_gimmick_controls_removed_but_pinball_remains(self) -> None:
         sections = self.window.service.get_initial_state()["sections"]
@@ -240,7 +675,7 @@ class ContextBindingUiTests(unittest.TestCase):
             {"pinball_left", "pinball_right", "pinball_launch", "pinball_shake"},
         )
 
-    def test_housing_controls_are_grouped_and_alphabetized(self) -> None:
+    def test_housing_controls_are_grouped_by_task(self) -> None:
         sections = self.window.service.get_initial_state()["sections"]
         housing = next(section for section in sections if section["title"] == SECTION_HOUSING)
         fields = housing["fields"]
@@ -248,17 +683,27 @@ class ContextBindingUiTests(unittest.TestCase):
             {field["field"] for field in fields},
             {spec.field for spec in KEY_RULE_SPECS if spec.ui_section == SECTION_HOUSING},
         )
-        self.assertEqual(
-            [(field["group"], field["label"]) for field in fields],
-            sorted(
-                ((field["group"], field["label"]) for field in fields),
-                key=lambda item: (item[0].casefold(), item[1].casefold()),
-            ),
-        )
+        self.assertEqual(len(fields), len({field["field"] for field in fields}))
         groups = {field["field"]: field["group"] for field in fields}
-        self.assertEqual(groups["housing_place"], "Building and objects")
-        self.assertEqual(groups["housing_ceiling"], "Camera and modifiers")
-        self.assertEqual(groups["housing_floor_up"], "Navigation and menus")
+        for field in ("housing_place", "housing_cancel", "housing_mouse_close",
+                      "housing_undo", "housing_redo", "housing_revert"):
+            self.assertEqual(groups[field], "Confirm, cancel and history")
+        for field in ("housing_delete", "housing_delete_key", "housing_rotate_left",
+                      "housing_rotate_right", "housing_ctrl"):
+            self.assertEqual(groups[field], "Objects and placement")
+        for field in ("housing_demolition", "housing_group_demolition_modifier",
+                      "housing_fill_path", "housing_paint_mode"):
+            self.assertEqual(groups[field], "Building and demolition")
+        for previous, following in (
+            ("housing_cancel", "housing_mouse_close"),
+            ("housing_undo", "housing_redo"),
+            ("housing_rotate_left", "housing_rotate_right"),
+            ("housing_category_previous", "housing_category_next"),
+            ("housing_info_previous", "housing_info_next"),
+            ("housing_floor_up", "housing_floor_down"),
+        ):
+            order = [field["field"] for field in fields]
+            self.assertEqual(order.index(following), order.index(previous) + 1)
 
         self.window.show()
         self.app.processEvents()
@@ -271,10 +716,13 @@ class ContextBindingUiTests(unittest.TestCase):
             label.text() for label in self.window.findChildren(QLabel)
             if label.objectName() == "binding-subheading" and label.isVisible()
         ]
-        self.assertEqual(headings, ["Building and objects", "Camera and modifiers", "Navigation and menus"])
-        self.assertFalse(self.window.entries["housing_mode_change"].isEnabled())
+        self.assertEqual(headings, [
+            "Confirm, cancel and history", "Objects and placement", "Building and demolition",
+            "Navigation and menus", "Camera, floors and modifiers",
+        ])
+        self.assertFalse(self.window.entries["housing_delete"].isEnabled())
         self.window.link_checks[SECTION_HOUSING].setChecked(False)
-        self.assertTrue(self.window.entries["housing_mode_change"].isEnabled())
+        self.assertTrue(self.window.entries["housing_delete"].isEnabled())
 
     def test_real_confirmation_dialog_preserves_scroll(self) -> None:
         self.window.show()
@@ -329,6 +777,8 @@ class ContextBindingUiTests(unittest.TestCase):
         self.window.entries["pinball_right"].setText("x")
         self.window.entries["cursor_toggle"].setText("alt")
         self.window.combo_entries["cursor_toggle"].setText("")
+        self.window.entries["housing_undo"].setText("alt")
+        self.window.combo_entries["housing_undo"].setText("v")
         expected = self.window._binding_values()
         with patch.object(QFileDialog, "getSaveFileName", return_value=(path, "")):
             self.window._save_layout()
@@ -369,6 +819,23 @@ class ContextBindingUiTests(unittest.TestCase):
             self.window._load_layout()
         self.assertEqual(self.window.entries["fishing_reel"].text(), "space")
         self.assertIn("1 missing settings initialized", self.window.layout_status.text())
+
+    def test_older_layout_initializes_missing_housing_combos(self) -> None:
+        path = Path(self.directory.name) / "old-layout.json"
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
+            self.window._save_layout()
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for field in ("housing_undo", "housing_redo", "housing_fill_path"):
+            del data["bindings"][field]
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
+            self.window._load_layout()
+        for field in ("housing_undo", "housing_redo", "housing_fill_path"):
+            self.assertEqual(
+                [self.window.entries[field].text(), self.window.combo_entries[field].text()],
+                DEFAULTS[field].split(),
+            )
+        self.assertIn("3 missing settings initialized", self.window.layout_status.text())
 
     def test_older_layout_ignores_removed_gimmick_settings_and_reports_it(self) -> None:
         path = Path(self.directory.name) / "old-layout.json"

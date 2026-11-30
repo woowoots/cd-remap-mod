@@ -19,7 +19,18 @@ How to use
       Menu navigation keys (left/right) and menu slot keys are allowed to overlap by design.
       Movement keys must be unique and separate from the other bindings.
       Housing, trade and minigame categories can be expanded or collapsed.
-      Housing controls are grouped by purpose and sorted by name.
+      Use "Expand all" or "Collapse all" beside MINIGAMES to toggle only
+      the minigame sections. Trader and Housing remain independently controlled.
+      The General minigames dot also brings these group controls into view.
+      Hover over the centered dots on the right to see section names, and
+      click a dot to jump to that section. Menu controls share one dot.
+      Dividers separate general controls, trader/housing, and minigames.
+      The ladder stays independent of the main scroll.
+      Housing controls are grouped by purpose, with related actions together.
+      Combination actions are under General minigames and have their own
+      menu-link setting.
+      Undo, redo, and path fill each use a two-key combination. Paint fill
+      mode and brush size share one binding.
       "Keep menu keys linked" is enabled by default where available: linked
       fields follow the menu keys and are disabled. Uncheck it to edit them
       independently. Movement controls continue to follow the movement keys.
@@ -42,10 +53,11 @@ Notes
 -----
 - w a s d become rebindable
 - The vanilla source files are never modified.
-- Some minigame inputs are identified only by their controller button because
-  their in-game function is not named in the source files.
-- The source files do not explicitly define housing Ctrl+Z / Ctrl+Y undo or
-  redo shortcuts.
+- Some minigame inputs use numbered action labels because their in-game
+  function is not named in the source files.
+- Housing mode defaults to X in the updated source files, instead of F.
+- Housing and minigame movement controls using W/A/S/D follow the movement
+  bindings; mouse motion and wheel inputs retain their original behavior.
 - Clicking "Generate files" again will overwrite the output files in Movement_keys_rebind.
 - Movement_keys_rebind is the folder you import into the mod manager.
 

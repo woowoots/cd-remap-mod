@@ -2,10 +2,10 @@ import os
 import sys
 from typing import Any
 
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt
 from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QFrame, QFileDialog, QFormLayout, QGridLayout,
+    QApplication, QButtonGroup, QCheckBox, QFrame, QFileDialog, QFormLayout, QGridLayout,
     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
     QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
@@ -27,12 +27,14 @@ class RebindWindow(QMainWindow):
         self.entries: dict[str, QLineEdit] = {}
         self.combo_entries: dict[str, QLineEdit] = {}
         self.link_checks: dict[str, QCheckBox] = {}
+        self.minigame_toggles: list[QToolButton] = []
+        self.navigation_items: list[tuple[QToolButton, QWidget]] = []
         self._layout_path = ""
         self._active_entry: QLineEdit | None = None
         self._original_value = ""
         self.setWindowTitle("Crimson Desert Key Rebind")
-        self.setMinimumSize(460, 480)
-        self.resize(760, 900)
+        self.setMinimumSize(510, 480)
+        self.resize(810, 900)
         self.setStyleSheet(STYLESHEET)
         self._build_ui()
         self._load_initial_state()
@@ -42,6 +44,21 @@ class RebindWindow(QMainWindow):
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if isinstance(watched, QWidget):
+            if any(watched is button for button, _target in self.navigation_items):
+                if event.type() == QEvent.Type.Enter:
+                    self.navigation_label.setText(watched.toolTip())
+                    self.navigation_label.adjustSize()
+                    position = watched.mapTo(self, QPoint(0, watched.height() // 2))
+                    self.navigation_label.move(
+                        position.x() - self.navigation_label.width() - 8,
+                        position.y() - self.navigation_label.height() // 2,
+                    )
+                    self.navigation_label.show()
+                    self.navigation_label.raise_()
+                elif event.type() in (QEvent.Type.Leave, QEvent.Type.MouseButtonPress):
+                    self.navigation_label.hide()
+                elif event.type() == QEvent.Type.ToolTip:
+                    return True
             if isinstance(event, QMouseEvent) and event.type() == QEvent.Type.MouseButtonPress:
                 if event.button() == Qt.MouseButton.LeftButton:
                     row: QWidget | None = watched
@@ -89,6 +106,7 @@ class RebindWindow(QMainWindow):
             self._active_entry = entry
             self._original_value = entry.text()
             entry.setReadOnly(False)
+            entry.setCursor(Qt.CursorShape.IBeamCursor)
             self._set_row_active(entry, True)
             entry.setFocus()
             entry.selectAll()
@@ -103,6 +121,9 @@ class RebindWindow(QMainWindow):
         if cancel:
             entry.setText(self._original_value)
         entry.setReadOnly(True)
+        entry.setCursor(
+            Qt.CursorShape.PointingHandCursor if entry.isEnabled() else Qt.CursorShape.ArrowCursor
+        )
         entry.deselect()
         self._set_row_active(entry, False)
         entry.clearFocus()
@@ -116,17 +137,50 @@ class RebindWindow(QMainWindow):
         row.update()
 
     def _build_ui(self) -> None:
+        central = QWidget()
+        central_layout = QHBoxLayout(central)
+        central_layout.setContentsMargins(0, 0, 0, 0)
+        central_layout.setSpacing(0)
+        self.setCentralWidget(central)
+
+        self.navigation = QScrollArea()
+        self.navigation.setObjectName("section-navigation")
+        self.navigation.setFrameShape(QFrame.Shape.NoFrame)
+        self.navigation.setWidgetResizable(True)
+        self.navigation.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.navigation.setFixedWidth(50)
+        navigation_content = QWidget()
+        navigation_content.setObjectName("section-navigation-content")
+        self.navigation_layout = QVBoxLayout(navigation_content)
+        self.navigation_layout.setContentsMargins(4, 16, 4, 16)
+        self.navigation_layout.setSpacing(0)
+        self.navigation_layout.addStretch(1)
+        self.navigation.setWidget(navigation_content)
+        self.navigation_group = QButtonGroup(self)
+        self.navigation_label = QLabel(self)
+        self.navigation_label.setObjectName("section-navigation-label")
+        self.navigation_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.navigation_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.navigation_label.hide()
+        self.navigation.verticalScrollBar().valueChanged.connect(
+            lambda _value: self.navigation_label.hide()
+        )
+
         scroll = QScrollArea()
         scroll.setObjectName("app-scroll")
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
-        self.setCentralWidget(scroll)
+        central_layout.addWidget(scroll, 1)
+        central_layout.addWidget(self.navigation)
         self.scroll = scroll
+        scroll.verticalScrollBar().valueChanged.connect(self._sync_navigation)
+        scroll.verticalScrollBar().rangeChanged.connect(self._sync_navigation)
 
         content = QWidget()
         content.setObjectName("page")
         content.setMaximumWidth(740)
+        self.page = content
         layout = QVBoxLayout(content)
         layout.setContentsMargins(22, 16, 22, 22)
         layout.setSpacing(8)
@@ -174,6 +228,7 @@ class RebindWindow(QMainWindow):
         keys_header = QHBoxLayout()
         self.keys_toggle = QToolButton()
         self.keys_toggle.setObjectName("keys-toggle")
+        self.keys_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
         self.keys_toggle.setText("Usable keys")
         self.keys_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.keys_toggle.setArrowType(Qt.ArrowType.RightArrow)
@@ -232,6 +287,7 @@ class RebindWindow(QMainWindow):
         self.generate_button.clicked.connect(self._generate)
         footer.addWidget(self.generate_button)
         layout.addLayout(footer)
+        layout.addStretch(1)
 
     def _path_control(self, title: str, key: str) -> dict[str, Any]:
         label = QLabel(title)
@@ -289,10 +345,35 @@ class RebindWindow(QMainWindow):
 
         for section in state["sections"]:
             if section["title"] == MINIGAME_SECTIONS[0]:
+                group_header = QWidget()
+                group_header.setObjectName("category-group-header")
+                self.minigames_header = group_header
+                header_layout = QHBoxLayout(group_header)
+                header_layout.setContentsMargins(0, 0, 12, 0)
+                header_layout.setSpacing(8)
                 heading = QLabel("MINIGAMES")
                 heading.setObjectName("category-group-heading")
-                self.bindings_layout.addWidget(heading)
+                header_layout.addWidget(heading)
+                header_layout.addStretch(1)
+                self.expand_minigames_button = QToolButton()
+                self.collapse_minigames_button = QToolButton()
+                for button, text, expanded in (
+                    (self.expand_minigames_button, "Expand all", True),
+                    (self.collapse_minigames_button, "Collapse all", False),
+                ):
+                    button.setObjectName("category-group-action")
+                    button.setText(text)
+                    button.setAccessibleName(f"{text} minigames")
+                    button.setCursor(Qt.CursorShape.PointingHandCursor)
+                    button.clicked.connect(
+                        lambda _checked, expand=expanded: self._set_minigames_expanded(expand)
+                    )
+                    header_layout.addWidget(button)
+                self.bindings_layout.addWidget(group_header)
             self._append_section(section)
+        self.bindings_layout.addStretch(1)
+        self.navigation_layout.addStretch(1)
+        self._sync_navigation()
 
         for spec in KEY_RULE_SPECS:
             if spec.linked_to:
@@ -315,11 +396,14 @@ class RebindWindow(QMainWindow):
         if title in CONTEXT_SECTIONS:
             category = QToolButton()
             category.setObjectName("category-toggle")
+            category.setCursor(Qt.CursorShape.PointingHandCursor)
             category.setText(title)
             category.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             category.setArrowType(Qt.ArrowType.RightArrow)
             category.setCheckable(True)
             category.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            if title in MINIGAME_SECTIONS:
+                self.minigame_toggles.append(category)
             self.bindings_layout.addWidget(category)
             rows = QWidget()
             rows_layout = QVBoxLayout(rows)
@@ -333,13 +417,10 @@ class RebindWindow(QMainWindow):
                     Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow
                 )
             )
-            if any(field["linked_to"] for field in section["fields"]):
-                link_check = QCheckBox("Keep menu keys linked")
-                link_check.setChecked(True)
-                link_check.setToolTip("Linked keys follow menu bindings and cannot be edited separately.")
-                link_check.toggled.connect(lambda _checked, name=title: self._sync_section_links(name))
-                self.link_checks[title] = link_check
-                rows_layout.addWidget(link_check)
+            category.toggled.connect(self._section_toggled)
+            self._add_navigation_item(title, category)
+            if any(field["linked_to"] and field["link_section"] == title for field in section["fields"]):
+                self._add_link_check(rows_layout, title)
             if section["description"]:
                 description = QLabel(section["description"])
                 description.setObjectName("category-description")
@@ -351,6 +432,7 @@ class RebindWindow(QMainWindow):
             category_label.setWordWrap(True)
             category_label.setToolTip(section["description"])
             self.bindings_layout.addWidget(category_label)
+            self._add_navigation_item(title, category_label)
         previous_group = ""
         for field in section["fields"]:
             if field["group"] and field["group"] != previous_group:
@@ -358,8 +440,16 @@ class RebindWindow(QMainWindow):
                 group_label.setObjectName("binding-subheading")
                 rows_layout.addWidget(group_label)
                 previous_group = field["group"]
+                link_section = field["link_section"]
+                if link_section != title and any(
+                    item["linked_to"] and item["link_section"] == link_section
+                    for item in section["fields"]
+                ):
+                    self._add_link_check(rows_layout, link_section)
             row = QFrame()
             row.setObjectName("binding-row")
+            row.setProperty("editable", True)
+            row.setCursor(Qt.CursorShape.PointingHandCursor)
             row_layout = QHBoxLayout(row)
             row_layout.setContentsMargins(90, 3, 90, 3)
             row_layout.setSpacing(12)
@@ -377,6 +467,7 @@ class RebindWindow(QMainWindow):
                     row_layout.addWidget(separator)
                 entry = QLineEdit(value)
                 entry.setObjectName("key-input")
+                entry.setCursor(Qt.CursorShape.PointingHandCursor)
                 entry.setReadOnly(True)
                 entry.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 entry.setProperty("field", field["field"])
@@ -395,6 +486,80 @@ class RebindWindow(QMainWindow):
                 row_layout.addWidget(entry)
             rows_layout.addWidget(row)
 
+    def _add_navigation_item(self, title: str, target: QWidget) -> None:
+        if title in (
+            "Menu navigation 2", "Menu action keys", "Axiom Force", "Enter game", "Cursor", "Barber",
+        ):
+            return
+        if title == "Menu navigation":
+            title = "Menu"
+        if self.navigation_items:
+            line = QFrame()
+            if title in ("Trader", MINIGAME_SECTIONS[0]):
+                line.setObjectName("section-navigation-divider")
+                line.setFixedSize(20, 1)
+                self.navigation_layout.addSpacing(9)
+            else:
+                line.setObjectName("section-navigation-line")
+                line.setFixedSize(1, 9)
+            self.navigation_layout.addWidget(line, alignment=Qt.AlignmentFlag.AlignHCenter)
+            if title in ("Trader", MINIGAME_SECTIONS[0]):
+                self.navigation_layout.addSpacing(9)
+        button = QToolButton()
+        button.setObjectName("section-navigation-dot")
+        button.setText("●")
+        button.setToolTip(title)
+        button.setAccessibleName(title)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setCheckable(True)
+        button.setFixedSize(26, 26)
+        self.navigation_group.addButton(button)
+        self.navigation_layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self.navigation_items.append((button, target))
+        button.clicked.connect(
+            lambda _checked, dot=button, heading=target: self._navigate_to_section(dot, heading)
+        )
+
+    def _navigate_to_section(self, button: QToolButton, target: QWidget) -> None:
+        scroll_target = self.minigames_header if button.toolTip() == MINIGAME_SECTIONS[0] else target
+        self.scroll.verticalScrollBar().setValue(scroll_target.mapTo(self.page, QPoint()).y() - 16)
+        self._set_active_navigation(button)
+
+    def _set_active_navigation(self, button: QToolButton) -> None:
+        button.setChecked(True)
+        self.navigation.ensureWidgetVisible(button, 0, 16)
+
+    def _sync_navigation(self, *_args: int) -> None:
+        if not self.navigation_items:
+            return
+        scrollbar = self.scroll.verticalScrollBar()
+        if scrollbar.maximum() > 0 and scrollbar.value() == scrollbar.maximum():
+            self._set_active_navigation(self.navigation_items[-1][0])
+            return
+        active = self.navigation_items[0][0]
+        for button, target in self.navigation_items:
+            if target.mapTo(self.scroll.viewport(), QPoint()).y() > 16:
+                break
+            active = button
+        self._set_active_navigation(active)
+
+    def _section_toggled(self, _expanded: bool) -> None:
+        self.page.adjustSize()
+        self._sync_navigation()
+
+    def _set_minigames_expanded(self, expanded: bool) -> None:
+        self._finish_edit()
+        for toggle in self.minigame_toggles:
+            toggle.setChecked(expanded)
+
+    def _add_link_check(self, layout: QVBoxLayout, section: str) -> None:
+        link_check = QCheckBox("Keep menu keys linked")
+        link_check.setChecked(True)
+        link_check.setToolTip("Linked keys follow menu bindings and cannot be edited separately.")
+        link_check.toggled.connect(lambda _checked: self._sync_section_links(section))
+        self.link_checks[section] = link_check
+        layout.addWidget(link_check)
+
     def _sync_section_links(self, section: str) -> None:
         linked = self.link_checks[section].isChecked()
         for spec in KEY_RULE_SPECS:
@@ -406,6 +571,18 @@ class RebindWindow(QMainWindow):
                     self._finish_edit()
                 entry.setText(self.entries[spec.linked_to].text())
             entry.setEnabled(not linked)
+            entry.setCursor(
+                Qt.CursorShape.ArrowCursor if linked else
+                Qt.CursorShape.IBeamCursor if entry is self._active_entry else
+                Qt.CursorShape.PointingHandCursor
+            )
+            row = entry.parentWidget()
+            row.setCursor(Qt.CursorShape.ArrowCursor if linked else Qt.CursorShape.PointingHandCursor)
+            if row.property("editable") != (not linked):
+                row.setProperty("editable", not linked)
+                row.style().unpolish(row)
+                row.style().polish(row)
+                row.update()
 
     def _toggle_available_keys(self, expanded: bool) -> None:
         self.keys_details.setVisible(expanded)

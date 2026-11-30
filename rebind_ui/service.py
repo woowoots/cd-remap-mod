@@ -46,18 +46,14 @@ SECTION_DESCRIPTIONS = {
     SECTION_HOUSING: "Housing actions and controls.",
     SECTION_TRADE: "Transfer items and choose the transfer modifier. Generic 'shift' is supported.",
     SECTION_BARBER: "Toggle focused customization at the barber.",
-    SECTION_MINIGAME: "Controller letters identify the game's input buttons; their effects vary by minigame.",
-    SECTION_ROCK_PAPER: "The source files identify these inputs by controller button, not by choice.",
-    SECTION_CARD: "The source files identify these inputs by controller button; their effects may vary.",
-    SECTION_MINIGAME_COMBINATIONS: "Controller letters identify the game's input buttons.",
-    SECTION_CLAW: "Unspecified inputs are identified by their controller button.",
+    SECTION_MINIGAME: "Numbered actions may have different effects in each minigame.",
 }
 
 
 MINIGAME_SECTIONS = (SECTION_MINIGAME, *sorted(
     (
         SECTION_ROCK_PAPER, SECTION_MILKING, SECTION_PINBALL,
-        SECTION_CARD, SECTION_MINIGAME_COMBINATIONS, SECTION_CLAW,
+        SECTION_CARD, SECTION_CLAW,
         SECTION_ARM_WRESTLING, SECTION_FISHING,
     ),
     key=str.casefold,
@@ -112,20 +108,31 @@ class RebindService:
         housing_groups = {
             field: title for title, fields in HOUSING_UI_GROUPS.items() for field in fields
         }
+        housing_order = {field: index for index, field in enumerate(housing_groups)}
         for spec in KEY_RULE_SPECS:
-            grouped_specs[spec.ui_section].append(
+            display_section = (
+                SECTION_MINIGAME if spec.ui_section == SECTION_MINIGAME_COMBINATIONS
+                else spec.ui_section
+            )
+            group = (
+                housing_groups[spec.field] if spec.ui_section == SECTION_HOUSING
+                else "Combination actions" if spec.ui_section == SECTION_MINIGAME_COMBINATIONS
+                else ""
+            )
+            grouped_specs[display_section].append(
                 {
                     "field": spec.field,
                     "label": spec.ui_label,
                     "default": DEFAULTS[spec.field],
                     "validation": spec.validation.value,
                     "linked_to": spec.linked_to,
-                    "group": housing_groups[spec.field] if spec.ui_section == SECTION_HOUSING else "",
+                    "link_section": spec.ui_section,
+                    "group": group,
                 }
             )
 
         grouped_specs[SECTION_HOUSING].sort(
-            key=lambda field: (field["group"].casefold(), field["label"].casefold())
+            key=lambda field: housing_order[field["field"]]
         )
         section_order = list(grouped_specs)
         for title in (*CONTEXT_SECTIONS, SECTION_BARBER):

@@ -50,7 +50,7 @@
 	<SubGroup Name="Key_QuickSlot_Mercenary CallVehicle Key_QuickSlot_Equip WeaponInOut Key_QuickSlot_SkillFood Portion"></SubGroup>
 </CustomizationGroup>
 
-<CustomizationGroup Name="UIBasic" UIName="기본(UI 단축키)" CheckType="Action">
+<CustomizationGroup Name="UIBasic" UIName="기본 (UI 단축키)" CheckType="Action">
 	<SubGroup Name="OpenInventory OpenWorldMap OpenSkillTree OpenJournal OpenMainMenu OpenPhotoMode"></SubGroup>
 </CustomizationGroup>
 
@@ -87,6 +87,9 @@
 	<Input Name="Key_Run_Once_AccByInput"/>
 	<Input Name="Key_GuideNPCPlayerAutoMove"/>
 	<Input Name="VehicleAccelerate"/>
+	<Input Name="Key_SwimUnderWater_Accelerate"/>
+	<Input Name="Key_SwimUnderWater_Accelerate_Once"/>
+	<Input Name="Key_SwimUnderWater_Accelerate_Press"/>
 </>
 <SubGroup Name="Jump" UIName="점프" UIDesc="점프">
 	<Input Name="Key_Jump"/>
@@ -99,6 +102,7 @@
 	<Input Name="Key_GlideStart"/>
 	<Input Name="Key_GlideEnd"/>
 	<Input Name="VehicleReverse"/>
+	<Input Name="Key_SwimUnderWater_MoveUp"/>
 </>
 <SubGroup Name="Evade" UIName="회피" UIDesc="회피">
 	<Input Name="Key_JustEvade"/>
@@ -111,6 +115,7 @@
 	<Input Name="Key_Struggle"/>
 	<Input Name="VehicleBrake"/>
 	<Input Name="Key_ATAG_Dash"/>
+	<Input Name="Key_SwimUnderWater_MoveDown"/>
 </>
 <SubGroup Name="Crouch" UIName="앉기/슬라이딩(짧게 누르기)" UIDesc="앉기/슬라이딩">
 	<Input Name="Key_Crouch"/>
@@ -121,7 +126,6 @@
 <SubGroup Name="Cancel" UIName="취소하기/내리기" UIDesc="취소하기/내리기">
 	<Input Name="Key_Cancel"/>
 	<Input Name="Key_Cancel_Any"/>
-	<Input Name="Key_Climb_End"/>
 	<Input Name="Key_Mabongpa_Cancel"/>
 	<Input Name="Key_BlackWolf_Cancel"/>
 
@@ -337,6 +341,11 @@
 	<SubGroupForPad Name="RemoteCatch_Pull RemoteCatch_Push RemoteCatch_Rotation_Right RemoteCatch_Rotation_Left RemoteCatch_Rotation_Up RemoteCatch_Rotation_Down"></SubGroupForPad>
 </CustomizationGroupForPad>
 
+<!-- <CheckTypeForPad Key="SwimUnderWater" UIName="잠수 이동 조작 그룹"></CheckTypeForPad>
+<CustomizationGroupForPad Name="SwimUnderWaterGroup" UIName="잠수 이동 조작" CheckType="SwimUnderWater">
+	<SubGroupForPad Name="SwimUnderWaterMoveUp SwimUnderWaterMoveDown SwimUnderWaterAccelerate"></SubGroupForPad>
+</CustomizationGroupForPad> -->
+
 <CheckTypeForPad Key="QuickSlot" UIName="퀵슬롯 입력 그룹"></CheckTypeForPad>
 <CustomizationGroupForPad Name="UIGroup" UIName="퀵슬롯" CheckType="QuickSlot">
 	<SubGroupForPad Name="Key_QuickSlot_Mercenary Key_QuickSlot_Equip Key_QuickSlot_SkillFood"></SubGroupForPad>
@@ -403,7 +412,6 @@
 <!-- 취소 -->
 	<Input Name="Key_Cancel"/>
 	<!-- <Input Name="Key_Cancel_Any"/> -->
-	<Input Name="Key_Climb_End"/>
 	<Input Name="Key_Mabongpa_Cancel"/>
 	<Input Name="Key_BlackWolf_Cancel"/>	
 </>
@@ -598,13 +606,36 @@
 	<Input Name="Key_MiniGame_A"/>
 	<Input Name="Key_Housing_Confirm"/>
 	<Input Name="Key_DialSelect"/>
+	<Input Name="Key_Housing_PlacePath"/>
+	<Input Name="VHousing_Selected_Place_Pressed"/>
+	<Input Name="VHousing_Selected_Place_Released"/>
+	<Input Name="VHousing_Selected_Place_DoubleClick"/>
+	<Input Name="VHousing_Pad_ButtonA_Pressed"/>
+	<Input Name="VHousing_Pad_ButtonA_Released"/>
 </>
 
 <SubGroupForPad Name="Key_ButtonB_SubGroup_Cd" UIName="취소" UIDesc="취소" NeedHide="True">
 	<Input Name="Key_MiniGame_B"/>
 	<Input Name="Key_Housing_Cancel"/>
 	<Input Name="Key_DialCancle"/>
+	<Input Name="VHousing_Selected_Cancel_Released"/>
+	<Input Name="VHousing_Pad_ButtonB_Pressed"/>
+	<Input Name="VHousing_Pad_ButtonB_Released"/>
+	<Input Name="Housing_Demolish_Cancel"/>
+	<Input Name="Key_MiniGame_Press_B"/>
 </>
+
+<!-- <SubGroupForPad Name="SwimUnderWaterMoveUp" UIName="상승" UIDesc="상승">
+	<Input Name="Key_SwimUnderWater_MoveUp"/>
+</>
+<SubGroupForPad Name="SwimUnderWaterMoveDown" UIName="하강" UIDesc="하강">
+	<Input Name="Key_SwimUnderWater_MoveDown"/>
+</>
+<SubGroupForPad Name="SwimUnderWaterAccelerate" UIName="가속" UIDesc="가속">
+	<Input Name="Key_SwimUnderWater_Accelerate"/>
+	<Input Name="Key_SwimUnderWater_Accelerate_Once"/>
+	<Input Name="Key_SwimUnderWater_Accelerate_Press"/>
+</> -->
 
 <InputGroup Name="VHousing" LayerName="VHousing">
 	<Input Name="VHousing_LButtonReleased">
@@ -732,18 +763,18 @@
 		<GamePad Key="buttonY" Method="release"/>
 	</>
 	<Input Name="VHousing_Pad_ButtonA_Pressed">
-		<GamePad Key="buttonA" Method="press"/>
-		<GamePad Key="buttonA" Method="downonce"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="press"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="downonce"/>
 	</>
 	<Input Name="VHousing_Pad_ButtonA_Released">
-		<GamePad Key="buttonA" Method="release"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="release"/>
 	</>
 	<Input Name="VHousing_Pad_ButtonB_Pressed">
-		<GamePad Key="buttonB" Method="press"/>
-		<GamePad Key="buttonB" Method="downonce"/>
+		<GamePad Name="OverridePadKey" Key="buttonB" Method="press"/>
+		<GamePad Name="OverridePadKey" Key="buttonB" Method="downonce"/>
 	</>
 	<Input Name="VHousing_Pad_ButtonB_Released">
-		<GamePad Key="buttonB" Method="release"/>
+		<GamePad Name="OverridePadKey" Key="buttonB" Method="release"/>
 	</>
 	<Input Name="VHousing_Pad_ButtonLS_Pressed">
 		<GamePad Key="buttonLS" Method="press"/>
@@ -763,7 +794,7 @@
 		<Keyboard Key="e" Method="release"/>
 	</>
 	<Input Name="VHousing_Selected_Cancel_Released">
-		<GamePad Key="buttonB" Method="release"/>
+		<GamePad Name="OverridePadKey" Key="buttonB" Method="release"/>
 		<Keyboard Key="escape" Method="release"/>
 	</>
 	<Input Name="VHousing_Selected_Delete_Released">
@@ -773,24 +804,39 @@
 	<Input Name="VHousing_Selected_Place_Pressed">
 		<Mouse Key="mouseL" Method="press"/>
 		<Mouse Key="mouseL" Method="downonce"/>
-		<GamePad Key="buttonA" Method="press"/>
-		<GamePad Key="buttonA" Method="downonce"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="press"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="downonce"/>
 		<Keyboard Key="space" Method="press"/>
 		<Keyboard Key="space" Method="downonce"/>
 	</>
 	<Input Name="VHousing_Selected_Place_Released">
 		<Mouse Key="mouseL" Method="release"/>
-		<GamePad Key="buttonA" Method="release"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="release"/>
 		<Keyboard Key="space" Method="release"/>
 	</>
 	<Input Name="VHousing_Selected_Place_DoubleClick">
 		<Mouse Key="mouseL" Method="doubleclick"/>
-		<GamePad Key="buttonA" Method="doubleclick"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="doubleclick"/>
 	</>
 	<Input Name="VHousing_Ceiling_Render_Released">
 		<Keyboard Key="insert" Method="release"/>
 		<GamePad Key="buttonLB" Method="release"/>
 	</>
+	<Input Name="VHousing_EditAction_Undo">
+		<Keyboard Key="ctrl z" Method="press"/>
+		<!--<KeyboardMouse Key="ctrl +" Method="press"/>-->
+		<!--<GamePad Key="buttonLB" Method="release"/>-->
+	</>
+	<Input Name="VHousing_EditAction_Redo">
+		<Keyboard Key="ctrl y" Method="press"/>
+		<!--<KeyboardMouse Key="ctrl +" Method="press"/>-->
+		<!--<GamePad Key="buttonLB" Method="release"/>-->
+	</>
+	<Input Name="VHousing_PaintFillModeChange">
+		<Keyboard Key="end" Method="release"/>
+		<GamePad Key="buttonRB padL" Method="release"/>
+	</Input>
+
 </>
 <InputGroup Name="CameraMove" LayerName="Camera">
 	<Input Name="CameraMoveA">
@@ -978,12 +1024,20 @@
 		<KeyboardMouse Key="t" Method="downonce"/>
 	</>
 	<Input Name="Key_MiniGame_Press_B">
-		<GamePad Key="buttonB" Method="press" Time="0.5"/>
+		<GamePad Name="OverridePadKey" Key="buttonB" Method="press" Time="0.5"/>
 		<KeyboardMouse Key="t" Method="press" Time="0.5"/>
 	</>
 	<Input Name="Key_MiniGame_X">
 		<GamePad Key="buttonX" Method="downonce"/>
 		<KeyboardMouse Key="e" Method="downonce"/>
+	</>
+	<Input Name="Key_MiniGame_Press_X">
+		<GamePad Key="buttonX" Method="press"/>
+		<KeyboardMouse Key="e" Method="press"/>
+	</>
+	<Input Name="Key_MiniGame_Release_X">
+		<GamePad Key="buttonX" Method="release"/>
+		<KeyboardMouse Key="e" Method="release"/>
 	</>
 	<Input Name="Key_MiniGame_Y">
 		<GamePad Key="buttonY" Method="downonce"/>
@@ -1042,8 +1096,18 @@
 	
 	<Input Name="Key_Housing_DemolishPath">
 		<Keyboard Key="k" Method="downonce"/>
-		<GamePad Key="padR" Method="downonce"/>
+		<GamePad Key="padL" Method="downonce"/>
+	</>
+
+	<Input Name="Key_Housing_FillPath">
+		<KeyboardMouse Key="lshift mouseL" Method="press"/>
+		<GamePad Key="buttonLB buttonA" Method="press"/>
 	</>	
+
+	<Input Name="Key_Housing_ChangeBrushSize">
+		<Keyboard Key="end" Method="release"/>
+		<GamePad Key="buttonRB padL" Method="release"/>
+	</Input>
 
 		<Input Name="Key_Guard_Start" EnableBlockTrigger="True">
 			<GamePad Name="OverridePadKey" Key="buttonLB" Method="press"/>
@@ -1687,11 +1751,6 @@
 			<GamePad Name="OverridePadKey" Key="buttonLT" Method="press"/>
 			<KeyboardMouse Name="OverrideKey" Key="q" Method="press"/>
 		</>
-	<!-- 놓기 -->
-		<Input Name="Key_Climb_End">
-			<GamePad Name="OverridePadKey" Key="buttonB" Method="downonce"/>
-			<KeyboardMouse Name="OverrideKey" Key="r" Method="downonce"/>
-		</>
 	<!-- 조준하기 -->
 		<Input Name="Key_Climb_Aim">
 			<GamePad Name="OverridePadKey" Key="buttonLB" Method="press"/>
@@ -1782,6 +1841,35 @@
 			<KeyboardMouse Name="OverrideKey" Key="mouseL" Method="downonce"/>
 		</>
 	
+	<Input Name="Key_SwimUnderWater_MoveUp">
+		<GamePad Name="OverridePadKey" Key="buttonX" Method="press"/>
+		<GamePad Name="OverridePadKey" Key="buttonX" Method="downonce"/>
+		<KeyboardMouse Name="OverrideKey" Key="space" Method="press"/>
+		<KeyboardMouse Name="OverrideKey" Key="space" Method="downonce"/>
+	</>
+	<Input Name="Key_SwimUnderWater_MoveDown">
+		<GamePad Name="OverridePadKey" Key="buttonB" Method="press"/>
+		<GamePad Name="OverridePadKey" Key="buttonB" Method="downonce"/>
+		<KeyboardMouse Name="OverrideKey1" Key="alt" Method="press"/>
+		<KeyboardMouse Name="OverrideKey1" Key="alt" Method="downonce"/>
+		<KeyboardMouse Name="OverrideKey2" Key="mouseX2" Method="press"/>
+		<KeyboardMouse Name="OverrideKey2" Key="mouseX2" Method="downonce"/>
+	</>
+	<Input Name="Key_SwimUnderWater_Accelerate">
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="press"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="downonce"/>
+		<KeyboardMouse Name="OverrideKey" Key="lshift" Method="press"/>
+		<KeyboardMouse Name="OverrideKey" Key="lshift" Method="downonce"/>
+	</>
+	<Input Name="Key_SwimUnderWater_Accelerate_Once">
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="downonce"/>
+		<KeyboardMouse Name="OverrideKey" Key="lshift" Method="downonce"/>
+	</>
+	<Input Name="Key_SwimUnderWater_Accelerate_Press">
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="press" Time="0.2"/>
+		<KeyboardMouse Name="OverrideKey" Key="lshift" Method="press" Time="0.2"/>
+	</>
+
 	<!-- CharacterMove -->
 	<Input Name="Key_HangOn">
 		<GamePad Key="buttonY" Method="press"/>
@@ -2155,7 +2243,7 @@
 		<KeyboardMouse Key="mouseMove mouseR" Method="analog press"/>
 	</>
 	<Input Name="Housing_Demolish_Cancel">
-		<GamePad Key="buttonB" Method="release"/>
+		<GamePad Name="OverridePadKey" Key="buttonB" Method="release"/>
 		<Keyboard Key="escape" Method="release"/>
 	</>
 	<!-- <Input Name="Key_Housing_Detail_Left"> -->

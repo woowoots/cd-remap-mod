@@ -49,6 +49,7 @@ UI_SECTION_MOVEMENT_KEYS = "Movement keys"
 UI_SECTION_MENU_NAVIGATION = "Menu navigation"
 UI_SECTION_MENU_NAVIGATION_2 = "Menu navigation 2"
 UI_SECTION_MENU_ACTION_KEYS = "Menu action keys"
+UI_SECTION_INTERACTION = "Interaction"
 UI_SECTION_AXIOM_FORCE = "Axiom Force"
 UI_SECTION_ENTER_GAME = "Enter game"
 UI_SECTION_CURSOR = "Cursor"
@@ -77,7 +78,7 @@ HOUSING_UI_SUBGROUPS = {
     ),
     "Building and demolition": (
         "housing_wall", "housing_roof", "housing_room_ceiling",
-        "housing_paint_mode", "housing_fill_path",
+        "housing_paint_mode",
         "housing_demolition", "housing_group_demolition_modifier",
     ),
     "Navigation and menus": (
@@ -374,6 +375,11 @@ BINDINGS: tuple[BindingSpec, ...] = (
         default_value="g",
     ),
     # Standalone controls
+    _input_action_binding(
+        field="interaction_rt", default_value="n",
+        ui_section=UI_SECTION_INTERACTION, ui_label="Interaction RT (gear skill action)", linked_to="",
+        targets=(input_map_common_exact_names("InteractionRT"),),
+    ),
     BindingSpec(
         "axiom_force_hold_delay",
         targets=_axiom_hold_delay_targets,
@@ -474,17 +480,6 @@ BINDINGS: tuple[BindingSpec, ...] = (
         ui_label="Redo (combo)",
         default_value="ctrl y",
     ),
-    BindingSpec(
-        "housing_fill_path",
-        targets=(input_map_exact_names("Key_Housing_FillPath"),),
-        selector=TagSelector(tag="KeyboardMouse", values=("lshift mouseL",)),
-        validation=ValidationType.KEY_COMBO,
-        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_MOVEMENT,),
-        extra_allowed_keys=("shift",),
-        ui_section=UI_SECTION_HOUSING,
-        ui_label="Fill path (combo)",
-        default_value="lshift mouseL",
-    ),
     # Primary trader and barber controls
     BindingSpec(
         "trade_move_item",
@@ -546,6 +541,68 @@ BINDINGS: tuple[BindingSpec, ...] = (
         field="trade_close", default_value="mouseX1",
         ui_section=UI_SECTION_TRADE, ui_label="Close trade", linked_to="",
         targets=(input_map_common_exact_names("TradeManagementMouseClose"),),
+    ),
+
+    # Barber and DyeView
+    _input_action_binding(
+        field="barber_guide_left", default_value="u",
+        ui_section=UI_SECTION_BARBER, ui_label="Key guide left", linked_to="",
+        targets=(input_map_common_exact_names("DyeViewSelectKeyGuideDpadLeft"),),
+    ),
+    _input_action_binding(
+        field="barber_guide_right", default_value="h",
+        ui_section=UI_SECTION_BARBER, ui_label="Key guide right", linked_to="",
+        targets=(input_map_common_exact_names("DyeViewSelectKeyGuideDpadRight"),),
+    ),
+    _input_action_binding(
+        field="barber_confirm", default_value="space",
+        ui_section=UI_SECTION_BARBER, ui_label="Confirm", linked_to="",
+        targets=(input_map_common_exact_names("DyeViewConfirm"),),
+    ),
+    _input_action_binding(
+        field="barber_action_x", default_value="f",
+        ui_section=UI_SECTION_BARBER, ui_label="Interaction X", linked_to="slot4",
+        targets=(input_map_common_exact_names("DyeViewInteractionX"),),
+    ),
+    _input_action_binding(
+        field="barber_action_y", default_value="r",
+        ui_section=UI_SECTION_BARBER, ui_label="Interaction Y", linked_to="slot3",
+        targets=(input_map_common_exact_names("DyeViewInteractionY"),),
+    ),
+    _input_action_binding(
+        field="barber_cancel", default_value="escape",
+        ui_section=UI_SECTION_BARBER, ui_label="Cancel / close", linked_to="",
+        targets=(input_map_common_exact_names("DyeViewCancel"),),
+    ),
+    _input_action_binding(
+        field="barber_rollback", default_value="c",
+        ui_section=UI_SECTION_BARBER, ui_label="Roll back", linked_to="",
+        targets=(input_map_common_exact_names("DyeViewRollBack"),),
+    ),
+    _input_action_binding(
+        field="barber_equipment_focus", default_value="g",
+        ui_section=UI_SECTION_BARBER, ui_label="Equipment focus", linked_to="slot6",
+        targets=(input_map_common_exact_names("DyeViewEquipmentFocusToggleRS"),),
+    ),
+    _input_action_binding(
+        field="barber_equipment_condition", default_value="e",
+        ui_section=UI_SECTION_BARBER, ui_label="Equipment condition", linked_to="slot2",
+        targets=(input_map_common_exact_names("DyeViewEquipmentConditionSetRB"),),
+    ),
+    _input_action_binding(
+        field="barber_previous_option", default_value="q",
+        ui_section=UI_SECTION_BARBER, ui_label="Previous option", linked_to="slot1",
+        targets=(input_map_common_exact_names("DyeChangePreOption"),),
+    ),
+    _input_action_binding(
+        field="barber_next_option", default_value="e",
+        ui_section=UI_SECTION_BARBER, ui_label="Next option", linked_to="slot2",
+        targets=(input_map_common_exact_names("DyeChangeNextOption"),),
+    ),
+    _input_action_binding(
+        field="barber_rotation", default_value="shift",
+        ui_section=UI_SECTION_BARBER, ui_label="Character rotation modifier", linked_to="",
+        targets=(input_map_common_exact_names("DyeEnableCharacterRotation"),),
     ),
 
     # Housing
@@ -998,7 +1055,7 @@ _CORE_DEFAULT_FIELD_ORDER = (
     "axiom_force_hold_delay", "enter_game", "menu_left2", "menu_right2",
     "cursor_toggle", "cursor_toggle_key2",
     "housing_demolition", "housing_ceiling", "housing_floor_up", "housing_floor_down",
-    "housing_undo", "housing_redo", "housing_fill_path",
+    "housing_undo", "housing_redo",
     "trade_move_item", "trade_modifier", "barber_focus",
 )
 _BINDINGS_BY_FIELD = {binding.field: binding for binding in BINDINGS}
@@ -1035,6 +1092,7 @@ __all__ = [
     "UI_SECTION_ENTER_GAME",
     "UI_SECTION_FISHING",
     "UI_SECTION_HOUSING",
+    "UI_SECTION_INTERACTION",
     "UI_SECTION_MENU_ACTION_KEYS",
     "UI_SECTION_MENU_NAVIGATION",
     "UI_SECTION_MENU_NAVIGATION_2",

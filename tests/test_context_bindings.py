@@ -113,6 +113,19 @@ class ContextBindingTests(unittest.TestCase):
             self.assertTrue(any("i" in key.split() for key in keys), name)
             self.assertFalse(any("w" in key.split() for key in keys), name)
 
+    def test_interaction_rt_rebind_preserves_other_inputs_and_gamepad(self) -> None:
+        values = DEFAULTS.copy()
+        values["interaction_rt"] = "b"
+        _, common = generate_rebind_outputs(
+            str(SOURCES / "inputmap.xml"), str(SOURCES / "inputmap_common.xml"), values
+        )
+        interaction = input_block(common, "InteractionRT")
+        self.assertIn('<KeyboardMouse Key="b" Method="downonce"/>', interaction)
+        self.assertIn('<KeyboardMouse Key="b" Method="release"/>', interaction)
+        self.assertIn('<GamePad Key="buttonRT" Method="downonce"/>', interaction)
+        self.assertIn('Key="n"', input_block(common, "ModalNo"))
+        self.assertIn('Key="b"', input_block(common, "InteractionLT"))
+
     def test_context_bindings_cannot_use_movement_keys(self) -> None:
         values = DEFAULTS.copy()
         values["pinball_right"] = values["up"]
@@ -167,7 +180,6 @@ class ContextBindingTests(unittest.TestCase):
         values.update({
             "housing_undo": "alt v",
             "housing_redo": "ctrl b",
-            "housing_fill_path": "rshift mouseR",
             "housing_paint_mode": "f2",
             "housing_register": "v",
             "housing_room_ceiling": "n",
@@ -183,7 +195,6 @@ class ContextBindingTests(unittest.TestCase):
         for text, name, key in (
             (inputmap, "VHousing_EditAction_Undo", "alt v"),
             (inputmap, "VHousing_EditAction_Redo", "ctrl b"),
-            (inputmap, "Key_Housing_FillPath", "rshift mouseR"),
             (inputmap, "VHousing_PaintFillModeChange", "f2"),
             (inputmap, "Key_Housing_ChangeBrushSize", "f2"),
             (inputmap, "VHousing_UpDownOnce", "f3"),
@@ -199,7 +210,9 @@ class ContextBindingTests(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.assertIn(f'Key="{key}"', input_block(text, name))
-        self.assertIn('Key="buttonLB buttonA"', input_block(inputmap, "Key_Housing_FillPath"))
+        self.assertIn('Key="e"', input_block(inputmap, "VHousing_FillPath_DownOnce"))
+        self.assertIn('Key="lshift mouseL"', input_block(common, "VHousing_FillPath_UI"))
+        self.assertIn('Key="buttonLB buttonA"', input_block(common, "VHousing_FillPath_UI"))
         self.assertIn('Key="ctrl"', input_block(inputmap, "VHousing_CtrlPressed"))
         self.assertIn('Key="x"', input_block(common, "MiniGameOpenLeaderboard"))
 
@@ -294,6 +307,82 @@ class ContextBindingUiTests(unittest.TestCase):
         self.assertIn('Key="b"', input_block(common, "GimmickInput_PinballLeftRelease"))
         self.assertIn('Key="v"', input_block(common, "MilkingCowLTDownOnce"))
 
+    def test_barber_menu_links_and_independent_dye_controls(self) -> None:
+        self.window.entries["slot1"].setText("v")
+        self.window.entries["slot2"].setText("b")
+        check = self.window.link_checks["Barber"]
+        self.assertTrue(check.isChecked())
+        self.assertEqual(self.window.entries["barber_previous_option"].text(), "v")
+        self.assertEqual(self.window.entries["barber_next_option"].text(), "b")
+        self.assertEqual(self.window.entries["barber_equipment_condition"].text(), "b")
+        self.assertFalse(self.window.entries["barber_previous_option"].isEnabled())
+        self.assertTrue(self.window.entries["barber_focus"].isEnabled())
+        self.assertTrue(self.window.entries["barber_rollback"].isEnabled())
+        linked_result = self.window.service.generate(
+            self.window._binding_values(),
+            str(SOURCES / "inputmap.xml"),
+            str(SOURCES / "inputmap_common.xml"),
+        )
+        self.assertTrue(linked_result["ok"], linked_result.get("error"))
+        linked_common = Path(linked_result["files"][1]).read_text(encoding="utf-8")
+        for name, key in (
+            ("DyeChangePreOption", "v"),
+            ("DyeChangeNextOption", "b"),
+            ("DyeViewEquipmentConditionSetRB", "b"),
+        ):
+            with self.subTest(linked=name):
+                self.assertIn(f'Key="{key}"', input_block(linked_common, name))
+
+        check.setChecked(False)
+        self.window.entries["barber_previous_option"].setText("f2")
+        self.window.entries["barber_action_x"].setText("f3")
+        self.window.entries["barber_focus"].setText("f4")
+        self.window.entries["barber_rollback"].setText("f5")
+        self.window.entries["barber_rotation"].setText("alt")
+        for field, key in (
+            ("barber_guide_left", "f6"), ("barber_guide_right", "f7"),
+            ("barber_confirm", "enter"), ("barber_action_y", "f8"),
+            ("barber_equipment_focus", "f9"), ("barber_equipment_condition", "f10"),
+            ("barber_next_option", "f11"), ("barber_cancel", "tab"),
+        ):
+            self.window.entries[field].setText(key)
+        result = self.window.service.generate(
+            self.window._binding_values(),
+            str(SOURCES / "inputmap.xml"),
+            str(SOURCES / "inputmap_common.xml"),
+        )
+        self.assertTrue(result["ok"], result.get("error"))
+        common = Path(result["files"][1]).read_text(encoding="utf-8")
+        for name, key in (
+            ("DyeChangePreOption", "f2"),
+            ("DyeViewInteractionX", "f3"),
+            ("BarberToggleShowOnlyFocusCustomizing", "f4"),
+            ("DyeViewRollBack", "f5"),
+            ("DyeEnableCharacterRotation", "alt"),
+            ("DyeViewSelectKeyGuideDpadLeft", "f6"),
+            ("DyeViewSelectKeyGuideDpadRight", "f7"),
+            ("DyeViewConfirm", "enter"),
+            ("DyeViewInteractionY", "f8"),
+            ("DyeViewEquipmentFocusToggleRS", "f9"),
+            ("DyeViewEquipmentConditionSetRB", "f10"),
+            ("DyeChangeNextOption", "f11"),
+            ("DyeViewCancel", "tab"),
+        ):
+            with self.subTest(name=name):
+                block = input_block(common, name)
+                self.assertIn(f'<KeyboardMouse Key="{key}" Method="downonce"/>', block)
+                self.assertIn(f'<KeyboardMouse Key="{key}" Method="release"/>', block)
+        self.assertIn('Key="buttonLT"', input_block(common, "DyeChangePreOption"))
+        self.assertIn('Key="mouseX1"', input_block(common, "DyeViewMouseCancel"))
+        self.assertIn('Key="mouseWheel"', input_block(common, "DyeMouseDragCameraDistance"))
+        self.assertIn('Key="mouseMove"', input_block(common, "DyeViewRightStick"))
+        self.assertIn('Key="a"', input_block(common, "DyeChangePrevCharacter"))
+
+        check.setChecked(True)
+        self.assertEqual(self.window.entries["barber_previous_option"].text(), "v")
+        self.assertEqual(self.window.entries["barber_focus"].text(), "f4")
+        self.assertEqual(self.window.entries["barber_rollback"].text(), "f5")
+
     def test_context_sections_expand_and_collapse(self) -> None:
         self.window.show()
         self.app.processEvents()
@@ -343,16 +432,16 @@ class ContextBindingUiTests(unittest.TestCase):
         for _ in range(5):
             self.app.processEvents()
         expected = [
-            "Movement keys", "Menu", "Trader", UI_SECTION_HOUSING,
-            "General minigames", "Arm wrestling", "Card minigames", "Claw machine",
-            "Fishing", "Milking cow", "Pinball", "Rock paper scissors",
+            "Movement keys", "Menu", "Barber", UI_SECTION_HOUSING, "Trader",
+            "General minigames", "Card minigames", "Claw machine", "Pinball",
+            "Arm wrestling", "Rock paper scissors", "Fishing", "Milking cow",
         ]
         self.assertEqual([button.toolTip() for button, _target in self.window.navigation_items], expected)
         dividers = self.window.navigation.findChildren(QFrame, "section-navigation-divider")
         self.assertEqual(len(dividers), 2)
         buttons = dict((button.toolTip(), button) for button, _target in self.window.navigation_items)
         for divider, before, after in zip(
-            dividers, ("Menu", UI_SECTION_HOUSING), ("Trader", "General minigames")
+            dividers, ("Menu", "Trader"), ("Barber", "General minigames")
         ):
             self.assertGreater(divider.y(), buttons[before].geometry().bottom())
             self.assertLess(divider.geometry().bottom(), buttons[after].y())
@@ -571,14 +660,18 @@ class ContextBindingUiTests(unittest.TestCase):
         self.assertNotEqual(row.cursor().shape(), Qt.CursorShape.PointingHandCursor)
         self.assertEqual(self.window.keys_toggle.cursor().shape(), Qt.CursorShape.PointingHandCursor)
 
-    def test_general_minigames_come_first_after_housing(self) -> None:
+    def test_context_and_minigame_section_order(self) -> None:
         sections = self.window.service.get_initial_state()["sections"]
         titles = [section["title"] for section in sections]
+        axiom = titles.index("Axiom Force")
+        self.assertEqual(titles[axiom - 2:axiom], ["Interaction", "Enter game"])
         cursor = titles.index("Cursor")
-        self.assertEqual(titles[cursor + 1:cursor + 4], ["Barber", "Trader", "Housing"])
+        self.assertEqual(titles[cursor + 1:cursor + 4], ["Barber", "Housing", "Trader"])
         minigames = titles[cursor + 4:]
-        self.assertEqual(minigames[0], "General minigames")
-        self.assertEqual(minigames[1:], sorted(minigames[1:], key=str.casefold))
+        self.assertEqual(minigames, [
+            "General minigames", "Card minigames", "Claw machine", "Pinball",
+            "Arm wrestling", "Rock paper scissors", "Fishing", "Milking cow",
+        ])
 
     def test_combination_actions_are_nested_with_independent_links(self) -> None:
         sections = self.window.service.get_initial_state()["sections"]
@@ -722,7 +815,7 @@ class ContextBindingUiTests(unittest.TestCase):
                       "housing_rotate_right", "housing_ctrl"):
             self.assertEqual(groups[field], "Objects and placement")
         for field in ("housing_demolition", "housing_group_demolition_modifier",
-                      "housing_fill_path", "housing_paint_mode"):
+                      "housing_paint_mode"):
             self.assertEqual(groups[field], "Building and demolition")
         for previous, following in (
             ("housing_cancel", "housing_mouse_close"),
@@ -850,22 +943,44 @@ class ContextBindingUiTests(unittest.TestCase):
         self.assertEqual(self.window.entries["fishing_reel"].text(), "space")
         self.assertIn("1 missing settings initialized", self.window.layout_status.text())
 
+    def test_older_layout_initializes_barber_links_without_changing_focus(self) -> None:
+        path = Path(self.directory.name) / "old-layout.json"
+        self.window.entries["slot1"].setText("v")
+        self.window.entries["barber_focus"].setText("f2")
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
+            self.window._save_layout()
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for field in list(data["bindings"]):
+            if field.startswith("barber_") and field != "barber_focus":
+                del data["bindings"][field]
+        del data["bindings"]["interaction_rt"]
+        del data["linked_categories"]["Barber"]
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.window._reset_defaults()
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
+            self.window._load_layout()
+        self.assertTrue(self.window.link_checks["Barber"].isChecked())
+        self.assertEqual(self.window.entries["barber_previous_option"].text(), "v")
+        self.assertEqual(self.window.entries["barber_focus"].text(), "f2")
+        self.assertEqual(self.window.entries["interaction_rt"].text(), "n")
+        self.assertIn("missing settings initialized", self.window.layout_status.text())
+
     def test_older_layout_initializes_missing_housing_combos(self) -> None:
         path = Path(self.directory.name) / "old-layout.json"
         with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
             self.window._save_layout()
         data = json.loads(path.read_text(encoding="utf-8"))
-        for field in ("housing_undo", "housing_redo", "housing_fill_path"):
+        for field in ("housing_undo", "housing_redo"):
             del data["bindings"][field]
         path.write_text(json.dumps(data), encoding="utf-8")
         with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
             self.window._load_layout()
-        for field in ("housing_undo", "housing_redo", "housing_fill_path"):
+        for field in ("housing_undo", "housing_redo"):
             self.assertEqual(
                 [self.window.entries[field].text(), self.window.combo_entries[field].text()],
                 DEFAULTS[field].split(),
             )
-        self.assertIn("3 missing settings initialized", self.window.layout_status.text())
+        self.assertIn("2 missing settings initialized", self.window.layout_status.text())
 
     def test_older_layout_ignores_removed_gimmick_settings_and_reports_it(self) -> None:
         path = Path(self.directory.name) / "old-layout.json"
@@ -888,7 +1003,22 @@ class ContextBindingUiTests(unittest.TestCase):
                     self.window._load_layout()
                 self.assertFalse(self.window.link_checks["General minigames"].isChecked())
                 self.assertEqual(self.window.entries["minigame_key_a"].text(), "b")
-                self.assertIn("Removed gimmick settings were ignored", self.window.layout_status.text())
+                self.assertIn("Removed settings were ignored", self.window.layout_status.text())
+
+    def test_older_layout_ignores_removed_fill_path_combo(self) -> None:
+        path = Path(self.directory.name) / "old-layout.json"
+        self.window.entries["pinball_right"].setText("b")
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
+            self.window._save_layout()
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["bindings"]["housing_fill_path"] = ["lshift", "mouseL"]
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.window._reset_defaults()
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
+            self.window._load_layout()
+        self.assertNotIn("housing_fill_path", self.window.entries)
+        self.assertEqual(self.window.entries["pinball_right"].text(), "b")
+        self.assertIn("Removed settings were ignored", self.window.layout_status.text())
 
     def test_save_failure_is_reported(self) -> None:
         path = str(Path(self.directory.name) / "missing" / "layout.json")

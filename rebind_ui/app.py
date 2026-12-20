@@ -489,14 +489,14 @@ class RebindWindow(QMainWindow):
 
     def _add_navigation_item(self, title: str, target: QWidget) -> None:
         if title in (
-            "Menu navigation 2", "Menu action keys", "Axiom Force", "Enter game", "Cursor", "Barber",
+            "Menu navigation 2", "Menu action keys", "Interaction", "Axiom Force", "Enter game", "Cursor",
         ):
             return
         if title == "Menu navigation":
             title = "Menu"
         if self.navigation_items:
             line = QFrame()
-            if title in ("Trader", UI_MINIGAME_SECTIONS[0]):
+            if title in ("Barber", UI_MINIGAME_SECTIONS[0]):
                 line.setObjectName("section-navigation-divider")
                 line.setFixedSize(20, 1)
                 self.navigation_layout.addSpacing(9)
@@ -504,7 +504,7 @@ class RebindWindow(QMainWindow):
                 line.setObjectName("section-navigation-line")
                 line.setFixedSize(1, 9)
             self.navigation_layout.addWidget(line, alignment=Qt.AlignmentFlag.AlignHCenter)
-            if title in ("Trader", UI_MINIGAME_SECTIONS[0]):
+            if title in ("Barber", UI_MINIGAME_SECTIONS[0]):
                 self.navigation_layout.addSpacing(9)
         button = QToolButton()
         button.setObjectName("section-navigation-dot")
@@ -720,7 +720,7 @@ class RebindWindow(QMainWindow):
         if not path:
             return
         try:
-            bindings, links, missing, removed_gimmicks = self.service.load_layout(path)
+            bindings, links, missing, removed_settings = self.service.load_layout(path)
         except (OSError, UnicodeError, ValueError) as exc:
             self._layout_error(f"Could not load layout: {exc}")
             return
@@ -738,8 +738,8 @@ class RebindWindow(QMainWindow):
         message = f"Layout loaded: {os.path.basename(path)}"
         if missing:
             message += f" ({missing} missing settings initialized from defaults or menu links.)"
-        if removed_gimmicks:
-            message += " Removed gimmick settings were ignored."
+        if removed_settings:
+            message += " Removed settings were ignored."
         self._layout_feedback(message, "success", path)
 
     def _reset_defaults(self) -> None:

@@ -21,6 +21,7 @@ from rebind_core.rule_catalog import (
     UI_SECTION_FISHING,
     UI_SECTION_GENERAL_MINIGAMES,
     UI_SECTION_HOUSING,
+    UI_SECTION_INTERACTION,
     UI_SECTION_MENU_ACTION_KEYS,
     UI_SECTION_MENU_NAVIGATION,
     UI_SECTION_MENU_NAVIGATION_2,
@@ -51,6 +52,7 @@ REMOVED_GIMMICK_FIELDS = frozenset({
     "gimmick_a", "gimmick_b", "gimmick_x", "gimmick_y",
     "gimmick_left", "gimmick_right", "gimmick_aim", "gimmick_camera",
 })
+REMOVED_BINDING_FIELDS = REMOVED_GIMMICK_FIELDS | {"housing_fill_path"}
 REMOVED_GIMMICK_SECTION = "Gimmicks / interactive mechanics"
 
 
@@ -59,27 +61,30 @@ UI_SECTION_DESCRIPTIONS = {
     UI_SECTION_MENU_NAVIGATION: "Left and right must be different. These may overlap menu actions.",
     UI_SECTION_MENU_NAVIGATION_2: "Keep these unique and separate from the other key groups.",
     UI_SECTION_MENU_ACTION_KEYS: "Each slot must be unique. Actions may overlap menu navigation.",
+    UI_SECTION_INTERACTION: "Keyboard key for the interaction RT action.",
     UI_SECTION_AXIOM_FORCE: "Set the hold duration in seconds. Use 0 to disable the hold.",
     UI_SECTION_ENTER_GAME: "Keyboard key used to continue from title and start-game prompts.",
     UI_SECTION_CURSOR: "Key 1 is a simultaneous combo; Key 2 is an alternative single key. Generic 'shift' is supported for the combo.",
     UI_SECTION_HOUSING: "Housing actions and controls.",
     UI_SECTION_TRADE: "Transfer items and choose the transfer modifier. Generic 'shift' is supported.",
-    UI_SECTION_BARBER: "Toggle focused customization at the barber.",
+    UI_SECTION_BARBER: "Barber and DyeView keyboard controls. Mouse and wheel controls remain unchanged.",
     UI_SECTION_GENERAL_MINIGAMES: "Numbered actions may have different effects in each minigame.",
 }
 
 
-UI_MINIGAME_SECTIONS = (UI_SECTION_GENERAL_MINIGAMES, *sorted(
-    (
-        UI_SECTION_ROCK_PAPER_SCISSORS, UI_SECTION_MILKING_COW, UI_SECTION_PINBALL,
-        UI_SECTION_CARD_MINIGAMES, UI_SECTION_CLAW_MACHINE,
-        UI_SECTION_ARM_WRESTLING, UI_SECTION_FISHING,
-    ),
-    key=str.casefold,
-))
+UI_MINIGAME_SECTIONS = (
+    UI_SECTION_GENERAL_MINIGAMES,
+    UI_SECTION_CARD_MINIGAMES,
+    UI_SECTION_CLAW_MACHINE,
+    UI_SECTION_PINBALL,
+    UI_SECTION_ARM_WRESTLING,
+    UI_SECTION_ROCK_PAPER_SCISSORS,
+    UI_SECTION_FISHING,
+    UI_SECTION_MILKING_COW,
+)
 
 UI_CONTEXT_SECTIONS = (
-    UI_SECTION_TRADE, UI_SECTION_HOUSING, *UI_MINIGAME_SECTIONS,
+    UI_SECTION_BARBER, UI_SECTION_HOUSING, UI_SECTION_TRADE, *UI_MINIGAME_SECTIONS,
 )
 
 
@@ -88,10 +93,10 @@ UI_SECTION_ORDER = (
     UI_SECTION_MENU_NAVIGATION,
     UI_SECTION_MENU_NAVIGATION_2,
     UI_SECTION_MENU_ACTION_KEYS,
-    UI_SECTION_AXIOM_FORCE,
+    UI_SECTION_INTERACTION,
     UI_SECTION_ENTER_GAME,
+    UI_SECTION_AXIOM_FORCE,
     UI_SECTION_CURSOR,
-    UI_SECTION_BARBER,
     *UI_CONTEXT_SECTIONS,
 )
 
@@ -224,8 +229,8 @@ class RebindService:
             raise ValueError("Layout bindings and linked categories must be objects.")
         specs = {spec.field: spec for spec in BINDINGS}
         link_sections = {spec.ui_section for spec in BINDINGS if spec.linked_to}
-        removed = bool(REMOVED_GIMMICK_FIELDS & set(saved_bindings) or REMOVED_GIMMICK_SECTION in saved_links)
-        unknown_bindings = set(saved_bindings) - set(specs) - REMOVED_GIMMICK_FIELDS
+        removed = bool(REMOVED_BINDING_FIELDS & set(saved_bindings) or REMOVED_GIMMICK_SECTION in saved_links)
+        unknown_bindings = set(saved_bindings) - set(specs) - REMOVED_BINDING_FIELDS
         unknown_sections = set(saved_links) - link_sections - {REMOVED_GIMMICK_SECTION}
         if unknown_bindings or unknown_sections:
             unknown = sorted(unknown_bindings | unknown_sections)

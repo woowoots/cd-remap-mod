@@ -18,27 +18,30 @@ How to use
 3. Fill in the keys you want to use (for example Up = w, Left = a, etc.).
       Menu navigation keys (left/right) and menu slot keys are allowed to overlap by design.
       Movement keys must be unique and separate from the other bindings.
-      Housing, trade and minigame categories can be expanded or collapsed.
+      Barber, housing, trade and minigame categories can be expanded or collapsed.
       Use "Expand all" or "Collapse all" beside MINIGAMES to toggle only
-      the minigame sections. Trader and Housing remain independently controlled.
+      the       minigame sections. Barber, Trader and Housing remain independently controlled.
       The General minigames dot also brings these group controls into view.
       Hover over the centered dots on the right to see section names, and
       click a dot to jump to that section. Menu controls share one dot.
-      Dividers separate general controls, trader/housing, and minigames.
+      Dividers separate general controls, barber/housing/trader, and minigames.
       The ladder stays independent of the main scroll.
       Housing controls are grouped by purpose, with related actions together.
       Combination actions are under General minigames and have their own
       menu-link setting.
-      Undo, redo, and path fill each use a two-key combination. Paint fill
+      Undo and redo each use a two-key combination. Paint fill
       mode and brush size share one binding.
       "Keep menu keys linked" is enabled by default where available: linked
       fields follow the menu keys and are disabled. Uncheck it to edit them
       independently. Movement controls continue to follow the movement keys.
+      Barber includes DyeView keyboard controls; mouse and wheel controls are
+      unchanged. Focused customization and rollback remain independent.
+      Interaction RT (gear skill action) defaults to N.
       Entered keys must be in the usable key list shown by the app.
       Use "Save layout" to save all bindings and category link settings to a
       JSON file, and "Load layout" to restore them later. Source file paths
       are not included. New bindings in a later version use their defaults
-      or follow their linked menu keys. Removed gimmick settings in older
+      or follow their linked menu keys. Removed settings in older
       layouts are ignored and reported when loading.
 
 4. Click "Generate files". A confirmation pop-up appears when generation succeeds.

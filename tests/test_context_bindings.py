@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPoint, QTimer, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QFrame, QLabel, QMessageBox, QToolButton
+from PySide6.QtWidgets import QApplication, QCheckBox, QDialog, QFileDialog, QFrame, QLabel, QMessageBox, QToolButton
 
 from rebind_core import models as legacy_models
 from rebind_core.engine import generate_rebind_outputs
@@ -24,7 +24,7 @@ from rebind_core.patterns import INPUT_BLOCK_RE, NAME_ATTR_RE
 from rebind_core.transformer import TAG_RE, _attr_value, process_text
 from rebind_core.validation import validate_values
 from rebind_ui.app import RebindWindow
-from rebind_ui.service import UI_MINIGAME_SECTIONS, RebindService
+from rebind_ui.service import UI_MINIGAME_SECTIONS, UI_SECTION_CLAW_PINBALL, RebindService
 from rebind_ui.widgets import GeneratedDialog
 
 
@@ -113,18 +113,41 @@ class ContextBindingTests(unittest.TestCase):
             self.assertTrue(any("i" in key.split() for key in keys), name)
             self.assertFalse(any("w" in key.split() for key in keys), name)
 
-    def test_interaction_rt_rebind_preserves_other_inputs_and_gamepad(self) -> None:
+    def test_interaction_rt_is_not_remapped(self) -> None:
+        self.assertNotIn("interaction_rt", DEFAULTS)
+        _, common = generate_rebind_outputs(
+            str(SOURCES / "inputmap.xml"), str(SOURCES / "inputmap_common.xml"), DEFAULTS.copy()
+        )
+        source = (SOURCES / "inputmap_common.xml").read_text(encoding="utf-8")
+        self.assertEqual(input_block(common, "InteractionRT"), input_block(source, "InteractionRT"))
+
+    def test_shared_pinball_and_bet_amount_bindings_preserve_gamepad(self) -> None:
         values = DEFAULTS.copy()
-        values["interaction_rt"] = "b"
+        values.update({
+            "pinball_launch": "f2", "pinball_shake": "f3",
+            "claw_a": "f4", "claw_x": "f5", "claw_y": "f6",
+        })
         _, common = generate_rebind_outputs(
             str(SOURCES / "inputmap.xml"), str(SOURCES / "inputmap_common.xml"), values
         )
-        interaction = input_block(common, "InteractionRT")
-        self.assertIn('<KeyboardMouse Key="b" Method="downonce"/>', interaction)
-        self.assertIn('<KeyboardMouse Key="b" Method="release"/>', interaction)
-        self.assertIn('<GamePad Key="buttonRT" Method="downonce"/>', interaction)
-        self.assertIn('Key="n"', input_block(common, "ModalNo"))
-        self.assertIn('Key="b"', input_block(common, "InteractionLT"))
+        source = (SOURCES / "inputmap_common.xml").read_text(encoding="utf-8")
+        for name, key, methods in (
+            ("GimmickInput_PinballLauchDownOnce", "f2", ("downonce",)),
+            ("GimmickInput_PinballLauchRelease", "f2", ("release",)),
+            ("GimmickInput_PinballShakeDownOnce", "f3", ("downonce",)),
+            ("ClawMachineMiniGameButtonA", "f4", ("downonce", "release")),
+            ("ClawMachineMiniGameButtonX", "f5", ("downonce", "release")),
+            ("ClawMachineMiniGameButtonY", "f6", ("downonce", "release")),
+        ):
+            with self.subTest(name=name):
+                result = input_block(common, name)
+                for method in methods:
+                    self.assertIn(f'<KeyboardMouse Key="{key}" Method="{method}"/>', result)
+                self.assertEqual(
+                    [tag.group(0) for tag in TAG_RE.finditer(result) if tag.group(1) == "GamePad"],
+                    [tag.group(0) for tag in TAG_RE.finditer(input_block(source, name))
+                     if tag.group(1) == "GamePad"],
+                )
 
     def test_context_bindings_cannot_use_movement_keys(self) -> None:
         values = DEFAULTS.copy()
@@ -388,7 +411,7 @@ class ContextBindingUiTests(unittest.TestCase):
         self.app.processEvents()
         toggle = next(
             button for button in self.window.findChildren(QToolButton)
-            if button.objectName() == "category-toggle" and button.text() == "Pinball"
+            if button.objectName() == "category-toggle" and button.text() == UI_SECTION_CLAW_PINBALL
         )
         check = self.window.link_checks["Pinball"]
         self.assertFalse(check.isVisible())
@@ -433,7 +456,7 @@ class ContextBindingUiTests(unittest.TestCase):
             self.app.processEvents()
         expected = [
             "Movement keys", "Menu", "Barber", UI_SECTION_HOUSING, "Trader",
-            "General minigames", "Card minigames", "Claw machine", "Pinball",
+            "General minigames", "Card minigames", UI_SECTION_CLAW_PINBALL,
             "Arm wrestling", "Rock paper scissors", "Fishing", "Milking cow",
         ]
         self.assertEqual([button.toolTip() for button, _target in self.window.navigation_items], expected)
@@ -574,7 +597,7 @@ class ContextBindingUiTests(unittest.TestCase):
             if button.objectName() == "category-toggle"
         }
         fishing = buttons["Fishing"]
-        previous = buttons["Claw machine"]
+        previous = buttons[UI_SECTION_CLAW_PINBALL]
         viewport = self.window.scroll.viewport()
         for width, height in ((760, 900), (460, 480)):
             self.window.resize(width, height)
@@ -604,7 +627,7 @@ class ContextBindingUiTests(unittest.TestCase):
         self.app.processEvents()
         toggle = next(
             button for button in self.window.findChildren(QToolButton)
-            if button.objectName() == "category-toggle" and button.text() == "Pinball"
+            if button.objectName() == "category-toggle" and button.text() == UI_SECTION_CLAW_PINBALL
         )
         self.window.scroll.ensureWidgetVisible(toggle)
         self.app.processEvents()
@@ -664,12 +687,13 @@ class ContextBindingUiTests(unittest.TestCase):
         sections = self.window.service.get_initial_state()["sections"]
         titles = [section["title"] for section in sections]
         axiom = titles.index("Axiom Force")
-        self.assertEqual(titles[axiom - 2:axiom], ["Interaction", "Enter game"])
+        self.assertEqual(titles[axiom - 1], "Enter game")
+        self.assertNotIn("Interaction", titles)
         cursor = titles.index("Cursor")
         self.assertEqual(titles[cursor + 1:cursor + 4], ["Barber", "Housing", "Trader"])
         minigames = titles[cursor + 4:]
         self.assertEqual(minigames, [
-            "General minigames", "Card minigames", "Claw machine", "Pinball",
+            "General minigames", "Card minigames", UI_SECTION_CLAW_PINBALL,
             "Arm wrestling", "Rock paper scissors", "Fishing", "Milking cow",
         ])
 
@@ -749,7 +773,7 @@ class ContextBindingUiTests(unittest.TestCase):
         for field in fields.values():
             self.assertNotIn("controller", field["label"].casefold())
             self.assertNotIn("(default ", field["label"].casefold())
-        self.assertEqual(fields["claw_x"]["label"], "Drop claw")
+        self.assertEqual(fields["claw_x"]["label"], "Bet amount 2")
         self.window.entries["slot2"].setText("v")
         self.assertEqual(self.window.entries["card_a"].text(), "v")
         label = self.window.entries["card_a"].parentWidget().findChild(QLabel, "binding-name")
@@ -788,15 +812,44 @@ class ContextBindingUiTests(unittest.TestCase):
         fishing = next(section for section in minigames if section["title"] == "Fishing")
         self.assertEqual([field["label"] for field in fishing["fields"]], ["Reel", "Cancel / close"])
 
-    def test_gimmick_controls_removed_but_pinball_remains(self) -> None:
+    def test_claw_and_pinball_controls_are_grouped(self) -> None:
         sections = self.window.service.get_initial_state()["sections"]
         self.assertNotIn("Gimmicks / interactive mechanics", [section["title"] for section in sections])
         self.assertFalse(any(field.startswith("gimmick_") for field in self.window.entries))
-        pinball = next(section for section in sections if section["title"] == "Pinball")
+        section = next(section for section in sections if section["title"] == UI_SECTION_CLAW_PINBALL)
         self.assertEqual(
-            {field["field"] for field in pinball["fields"]},
-            {"pinball_left", "pinball_right", "pinball_launch", "pinball_shake"},
+            [(field["field"], field["label"], field["group"]) for field in section["fields"]],
+            [
+                ("pinball_left", "Left flipper", "Pinball"),
+                ("pinball_right", "Right flipper", "Pinball"),
+                ("pinball_launch", "Launch", "Common"),
+                ("pinball_shake", "Shake", "Common"),
+                ("claw_a", "Bet amount 1", "Claw machine"),
+                ("claw_x", "Bet amount 2", "Claw machine"),
+                ("claw_y", "Bet amount 3", "Claw machine"),
+            ],
         )
+        self.window.show()
+        self.app.processEvents()
+        toggle = next(
+            button for button in self.window.findChildren(QToolButton)
+            if button.objectName() == "category-toggle" and button.text() == UI_SECTION_CLAW_PINBALL
+        )
+        toggle.click()
+        headings = [
+            label for label in self.window.findChildren(QLabel, "binding-subheading")
+            if label.isVisible()
+        ]
+        self.assertEqual([label.text() for label in headings], ["Pinball", "Common", "Claw machine"])
+        check = self.window.link_checks["Pinball"]
+        self.assertTrue(check.isVisible())
+        self.assertEqual(check.parentWidget().findChildren(QCheckBox), [check])
+        layout = check.parentWidget().layout()
+        self.assertGreater(layout.indexOf(check), layout.indexOf(headings[0]))
+        self.assertLess(layout.indexOf(check), layout.indexOf(self.window.entries["pinball_left"].parentWidget()))
+        self.assertTrue(self.window.entries["pinball_launch"].isEnabled())
+        self.assertTrue(self.window.entries["pinball_shake"].isEnabled())
+        self.assertFalse(self.window.entries["pinball_left"].isEnabled())
 
     def test_housing_controls_are_grouped_by_task(self) -> None:
         sections = self.window.service.get_initial_state()["sections"]
@@ -953,7 +1006,6 @@ class ContextBindingUiTests(unittest.TestCase):
         for field in list(data["bindings"]):
             if field.startswith("barber_") and field != "barber_focus":
                 del data["bindings"][field]
-        del data["bindings"]["interaction_rt"]
         del data["linked_categories"]["Barber"]
         path.write_text(json.dumps(data), encoding="utf-8")
         self.window._reset_defaults()
@@ -962,8 +1014,28 @@ class ContextBindingUiTests(unittest.TestCase):
         self.assertTrue(self.window.link_checks["Barber"].isChecked())
         self.assertEqual(self.window.entries["barber_previous_option"].text(), "v")
         self.assertEqual(self.window.entries["barber_focus"].text(), "f2")
-        self.assertEqual(self.window.entries["interaction_rt"].text(), "n")
         self.assertIn("missing settings initialized", self.window.layout_status.text())
+
+    def test_older_layout_ignores_removed_interaction_binding(self) -> None:
+        path = Path(self.directory.name) / "old-layout.json"
+        self.window.link_checks["Pinball"].setChecked(False)
+        self.window.entries["pinball_left"].setText("b")
+        self.window.entries["pinball_launch"].setText("f2")
+        self.window.entries["claw_x"].setText("f3")
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
+            self.window._save_layout()
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["bindings"]["interaction_rt"] = "v"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.window._reset_defaults()
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
+            self.window._load_layout()
+        self.assertNotIn("interaction_rt", self.window.entries)
+        self.assertFalse(self.window.link_checks["Pinball"].isChecked())
+        self.assertEqual(self.window.entries["pinball_left"].text(), "b")
+        self.assertEqual(self.window.entries["pinball_launch"].text(), "f2")
+        self.assertEqual(self.window.entries["claw_x"].text(), "f3")
+        self.assertIn("Removed settings were ignored", self.window.layout_status.text())
 
     def test_older_layout_initializes_missing_housing_combos(self) -> None:
         path = Path(self.directory.name) / "old-layout.json"

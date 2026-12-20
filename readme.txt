@@ -27,6 +27,8 @@ How to use
       Dividers separate general controls, barber/housing/trader, and minigames.
       The ladder stays independent of the main scroll.
       Housing controls are grouped by purpose, with related actions together.
+      Claw machine and pinball share a section: Launch and Shake are common
+      controls, while the three numbered claw-machine keys select bet amounts.
       Combination actions are under General minigames and have their own
       menu-link setting.
       Undo and redo each use a two-key combination. Paint fill
@@ -36,7 +38,6 @@ How to use
       independently. Movement controls continue to follow the movement keys.
       Barber includes DyeView keyboard controls; mouse and wheel controls are
       unchanged. Focused customization and rollback remain independent.
-      Interaction RT (gear skill action) defaults to N.
       Entered keys must be in the usable key list shown by the app.
       Use "Save layout" to save all bindings and category link settings to a
       JSON file, and "Load layout" to restore them later. Source file paths

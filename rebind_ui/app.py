@@ -444,6 +444,7 @@ class RebindWindow(QMainWindow):
                 link_section = field["link_section"]
                 if link_section != title and any(
                     item["linked_to"] and item["link_section"] == link_section
+                    and item["group"] == field["group"]
                     for item in section["fields"]
                 ):
                     self._add_link_check(rows_layout, link_section)
@@ -489,7 +490,7 @@ class RebindWindow(QMainWindow):
 
     def _add_navigation_item(self, title: str, target: QWidget) -> None:
         if title in (
-            "Menu navigation 2", "Menu action keys", "Interaction", "Axiom Force", "Enter game", "Cursor",
+            "Menu navigation 2", "Menu action keys", "Axiom Force", "Enter game", "Cursor",
         ):
             return
         if title == "Menu navigation":

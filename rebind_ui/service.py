@@ -21,7 +21,6 @@ from rebind_core.rule_catalog import (
     UI_SECTION_FISHING,
     UI_SECTION_GENERAL_MINIGAMES,
     UI_SECTION_HOUSING,
-    UI_SECTION_INTERACTION,
     UI_SECTION_MENU_ACTION_KEYS,
     UI_SECTION_MENU_NAVIGATION,
     UI_SECTION_MENU_NAVIGATION_2,
@@ -52,8 +51,15 @@ REMOVED_GIMMICK_FIELDS = frozenset({
     "gimmick_a", "gimmick_b", "gimmick_x", "gimmick_y",
     "gimmick_left", "gimmick_right", "gimmick_aim", "gimmick_camera",
 })
-REMOVED_BINDING_FIELDS = REMOVED_GIMMICK_FIELDS | {"housing_fill_path"}
+REMOVED_BINDING_FIELDS = REMOVED_GIMMICK_FIELDS | {"housing_fill_path", "interaction_rt"}
 REMOVED_GIMMICK_SECTION = "Gimmicks / interactive mechanics"
+
+UI_SECTION_CLAW_PINBALL = "Claw machine / Pinball"
+CLAW_PINBALL_UI_SUBGROUPS = {
+    "Pinball": ("pinball_left", "pinball_right"),
+    "Common": ("pinball_launch", "pinball_shake"),
+    "Claw machine": ("claw_a", "claw_x", "claw_y"),
+}
 
 
 UI_SECTION_DESCRIPTIONS = {
@@ -61,7 +67,6 @@ UI_SECTION_DESCRIPTIONS = {
     UI_SECTION_MENU_NAVIGATION: "Left and right must be different. These may overlap menu actions.",
     UI_SECTION_MENU_NAVIGATION_2: "Keep these unique and separate from the other key groups.",
     UI_SECTION_MENU_ACTION_KEYS: "Each slot must be unique. Actions may overlap menu navigation.",
-    UI_SECTION_INTERACTION: "Keyboard key for the interaction RT action.",
     UI_SECTION_AXIOM_FORCE: "Set the hold duration in seconds. Use 0 to disable the hold.",
     UI_SECTION_ENTER_GAME: "Keyboard key used to continue from title and start-game prompts.",
     UI_SECTION_CURSOR: "Key 1 is a simultaneous combo; Key 2 is an alternative single key. Generic 'shift' is supported for the combo.",
@@ -75,8 +80,7 @@ UI_SECTION_DESCRIPTIONS = {
 UI_MINIGAME_SECTIONS = (
     UI_SECTION_GENERAL_MINIGAMES,
     UI_SECTION_CARD_MINIGAMES,
-    UI_SECTION_CLAW_MACHINE,
-    UI_SECTION_PINBALL,
+    UI_SECTION_CLAW_PINBALL,
     UI_SECTION_ARM_WRESTLING,
     UI_SECTION_ROCK_PAPER_SCISSORS,
     UI_SECTION_FISHING,
@@ -93,7 +97,6 @@ UI_SECTION_ORDER = (
     UI_SECTION_MENU_NAVIGATION,
     UI_SECTION_MENU_NAVIGATION_2,
     UI_SECTION_MENU_ACTION_KEYS,
-    UI_SECTION_INTERACTION,
     UI_SECTION_ENTER_GAME,
     UI_SECTION_AXIOM_FORCE,
     UI_SECTION_CURSOR,
@@ -145,14 +148,22 @@ class RebindService:
             field: title for title, fields in HOUSING_UI_SUBGROUPS.items() for field in fields
         }
         housing_order = {field: index for index, field in enumerate(housing_groups)}
+        claw_pinball_groups = {
+            field: title for title, fields in CLAW_PINBALL_UI_SUBGROUPS.items() for field in fields
+        }
+        claw_pinball_order = {field: index for index, field in enumerate(claw_pinball_groups)}
         for spec in BINDINGS:
             display_section = (
                 UI_SECTION_GENERAL_MINIGAMES if spec.ui_section == UI_SECTION_MINIGAME_COMBINATIONS
+                else UI_SECTION_CLAW_PINBALL
+                if spec.ui_section in (UI_SECTION_CLAW_MACHINE, UI_SECTION_PINBALL)
                 else spec.ui_section
             )
             group = (
                 housing_groups[spec.field] if spec.ui_section == UI_SECTION_HOUSING
                 else "Combination actions" if spec.ui_section == UI_SECTION_MINIGAME_COMBINATIONS
+                else claw_pinball_groups[spec.field]
+                if spec.ui_section in (UI_SECTION_CLAW_MACHINE, UI_SECTION_PINBALL)
                 else ""
             )
             grouped_specs[display_section].append(
@@ -169,6 +180,9 @@ class RebindService:
 
         grouped_specs[UI_SECTION_HOUSING].sort(
             key=lambda field: housing_order[field["field"]]
+        )
+        grouped_specs[UI_SECTION_CLAW_PINBALL].sort(
+            key=lambda field: claw_pinball_order[field["field"]]
         )
         section_order = [title for title in UI_SECTION_ORDER if title in grouped_specs]
         section_order.extend(

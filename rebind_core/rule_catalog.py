@@ -49,7 +49,6 @@ UI_SECTION_MOVEMENT_KEYS = "Movement keys"
 UI_SECTION_MENU_NAVIGATION = "Menu navigation"
 UI_SECTION_MENU_NAVIGATION_2 = "Menu navigation 2"
 UI_SECTION_MENU_ACTION_KEYS = "Menu action keys"
-UI_SECTION_INTERACTION = "Interaction"
 UI_SECTION_AXIOM_FORCE = "Axiom Force"
 UI_SECTION_ENTER_GAME = "Enter game"
 UI_SECTION_CURSOR = "Cursor"
@@ -375,11 +374,6 @@ BINDINGS: tuple[BindingSpec, ...] = (
         default_value="g",
     ),
     # Standalone controls
-    _input_action_binding(
-        field="interaction_rt", default_value="n",
-        ui_section=UI_SECTION_INTERACTION, ui_label="Interaction RT (gear skill action)", linked_to="",
-        targets=(input_map_common_exact_names("InteractionRT"),),
-    ),
     BindingSpec(
         "axiom_force_hold_delay",
         targets=_axiom_hold_delay_targets,
@@ -1003,17 +997,17 @@ BINDINGS: tuple[BindingSpec, ...] = (
     # Claw machine
     _input_action_binding(
         field="claw_a", default_value="1",
-        ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Claw action 1", linked_to="",
+        ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 1", linked_to="",
         targets=(input_map_common_exact_names("ClawMachineMiniGameButtonA"),),
     ),
     _input_action_binding(
         field="claw_x", default_value="2",
-        ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Drop claw", linked_to="",
+        ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 2", linked_to="",
         targets=(input_map_common_exact_names("ClawMachineMiniGameButtonX"),),
     ),
     _input_action_binding(
         field="claw_y", default_value="3",
-        ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Shake machine", linked_to="",
+        ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 3", linked_to="",
         targets=(input_map_common_exact_names("ClawMachineMiniGameButtonY"),),
     ),
 
@@ -1092,7 +1086,6 @@ __all__ = [
     "UI_SECTION_ENTER_GAME",
     "UI_SECTION_FISHING",
     "UI_SECTION_HOUSING",
-    "UI_SECTION_INTERACTION",
     "UI_SECTION_MENU_ACTION_KEYS",
     "UI_SECTION_MENU_NAVIGATION",
     "UI_SECTION_MENU_NAVIGATION_2",

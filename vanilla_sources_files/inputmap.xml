@@ -291,6 +291,15 @@
 	<Input Name="HudSkillSlotPress"/>
 </>
 
+<!-- <SubGroup Name="SwimUnderWaterMoveDown" UIName="잠수/하강" UIDesc="잠수/하강">
+	<Input Name="Key_SwimUnderWater_MoveDown"/>
+</>
+<SubGroup Name="SwimUnderWaterAccelerate" UIName="가속" UIDesc="가속">
+	<Input Name="Key_SwimUnderWater_Accelerate"/>
+	<Input Name="Key_SwimUnderWater_Accelerate_Once"/>
+	<Input Name="Key_SwimUnderWater_Accelerate_Press"/>
+</> -->
+
 <!-- GamePad -->
 <ForceTriggerOnReleaseForPad 
 	SubGroupList="Run Jump Evade Guard Crouch ToggleHardLockOn NorAttack HardAttack FistAttack SubAttack Skill_10 Skill_11 Skill_16 Skill_1 Skill_2 Skill_3 Skill_6 Skill_7 Skill_4 Skill_5 Skill_17 Skill_8 Skill_13 Skill_18 Skill_20 Skill_21 Skill_22 Skill_23 Skill_24 Key_QuickSlot_Mercenary Key_QuickSlot_Equip Key_QuickSlot_SkillFood"/>
@@ -341,11 +350,6 @@
 	<SubGroupForPad Name="RemoteCatch_Pull RemoteCatch_Push RemoteCatch_Rotation_Right RemoteCatch_Rotation_Left RemoteCatch_Rotation_Up RemoteCatch_Rotation_Down"></SubGroupForPad>
 </CustomizationGroupForPad>
 
-<!-- <CheckTypeForPad Key="SwimUnderWater" UIName="잠수 이동 조작 그룹"></CheckTypeForPad>
-<CustomizationGroupForPad Name="SwimUnderWaterGroup" UIName="잠수 이동 조작" CheckType="SwimUnderWater">
-	<SubGroupForPad Name="SwimUnderWaterMoveUp SwimUnderWaterMoveDown SwimUnderWaterAccelerate"></SubGroupForPad>
-</CustomizationGroupForPad> -->
-
 <CheckTypeForPad Key="QuickSlot" UIName="퀵슬롯 입력 그룹"></CheckTypeForPad>
 <CustomizationGroupForPad Name="UIGroup" UIName="퀵슬롯" CheckType="QuickSlot">
 	<SubGroupForPad Name="Key_QuickSlot_Mercenary Key_QuickSlot_Equip Key_QuickSlot_SkillFood"></SubGroupForPad>
@@ -385,6 +389,9 @@
 	<Input Name="Key_Run_Once_AccByInput"/>
 	<Input Name="Key_GuideNPCPlayerAutoMove"/>
 	<Input Name="VehicleAccelerate"/>
+	<Input Name="Key_SwimUnderWater_Accelerate"/>
+	<Input Name="Key_SwimUnderWater_Accelerate_Once"/>
+	<Input Name="Key_SwimUnderWater_Accelerate_Press"/>
 </>
 <SubGroupForPad Name="Jump" UIName="점프" UIDesc="점프">
 	<Input Name="Key_Jump"/>
@@ -397,6 +404,7 @@
 	<Input Name="Key_GlideStart"/>
 	<Input Name="Key_GlideEnd"/>
 	<Input Name="VehicleReverse"/>
+	<Input Name="Key_SwimUnderWater_MoveUp"/>
 </>
 <SubGroupForPad Name="Evade" UIName="회피/취소" UIDesc="회피/취소">
 	<Input Name="Key_JustEvade"/>
@@ -408,6 +416,7 @@
 	<Input Name="Key_FastEvade"/>
 	<Input Name="VehicleBrake"/>
 	<Input Name="Key_ATAG_Dash"/>
+	<Input Name="Key_SwimUnderWater_MoveDown"/>
 
 <!-- 취소 -->
 	<Input Name="Key_Cancel"/>
@@ -628,7 +637,7 @@
 <!-- <SubGroupForPad Name="SwimUnderWaterMoveUp" UIName="상승" UIDesc="상승">
 	<Input Name="Key_SwimUnderWater_MoveUp"/>
 </>
-<SubGroupForPad Name="SwimUnderWaterMoveDown" UIName="하강" UIDesc="하강">
+<SubGroupForPad Name="SwimUnderWaterMoveDown" UIName="잠수/하강" UIDesc="잠수/하강">
 	<Input Name="Key_SwimUnderWater_MoveDown"/>
 </>
 <SubGroupForPad Name="SwimUnderWaterAccelerate" UIName="가속" UIDesc="가속">
@@ -636,6 +645,38 @@
 	<Input Name="Key_SwimUnderWater_Accelerate_Once"/>
 	<Input Name="Key_SwimUnderWater_Accelerate_Press"/>
 </> -->
+
+<InputGroup Name="IslandHousing" LayerName="IslandHousing">
+	<Input Name="IslandHousing_LButtonReleased">
+		<Mouse Key="mouseL" Method="release"/>
+	</>
+	<Input Name="IslandHousing_LButtonPressed">
+		<Mouse Key="mouseL" Method="press"/>
+		<Mouse Key="mouseL" Method="downonce"/>
+	</>
+	<Input Name="IslandHousing_MButtonReleased">
+		<Mouse Key="mouseM" Method="release"/>
+	</>
+	<Input Name="IslandHousing_MButtonPressed">
+		<Mouse Key="mouseM" Method="press"/>
+		<Mouse Key="mouseM" Method="downonce"/>
+	</>
+	<Input Name="IslandHousing_1_Clicked">
+		<KeyboardMouse Key="1" Method="downonce"/>
+	</>
+	<Input Name="IslandHousing_2_Clicked">
+		<KeyboardMouse Key="2" Method="downonce"/>
+	</>
+	<Input Name="IslandHousing_3_Clicked">
+		<KeyboardMouse Key="3" Method="downonce"/>
+	</>
+	<Input Name="IslandHousing_Tab_Clicked">
+		<KeyboardMouse Key="tab" Method="downonce"/>
+	</>
+	<Input Name="IslandHousing_Escape_Clicked">
+		<KeyboardMouse Key="escape" Method="downonce"/>
+	</>
+</>
 
 <InputGroup Name="VHousing" LayerName="VHousing">
 	<Input Name="VHousing_LButtonReleased">
@@ -821,6 +862,10 @@
 	<Input Name="VHousing_Ceiling_Render_Released">
 		<Keyboard Key="insert" Method="release"/>
 		<GamePad Key="buttonLB" Method="release"/>
+	</>
+	<Input Name="VHousing_FillPath_DownOnce">
+		<GamePad Key="buttonX" Method="downonce"/>
+		<Keyboard Key="e" Method="downonce"/>
 	</>
 	<Input Name="VHousing_EditAction_Undo">
 		<Keyboard Key="ctrl z" Method="press"/>
@@ -1098,11 +1143,6 @@
 		<Keyboard Key="k" Method="downonce"/>
 		<GamePad Key="padL" Method="downonce"/>
 	</>
-
-	<Input Name="Key_Housing_FillPath">
-		<KeyboardMouse Key="lshift mouseL" Method="press"/>
-		<GamePad Key="buttonLB buttonA" Method="press"/>
-	</>	
 
 	<Input Name="Key_Housing_ChangeBrushSize">
 		<Keyboard Key="end" Method="release"/>

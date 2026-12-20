@@ -10,9 +10,10 @@ from PySide6.QtWidgets import (
     QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
-from rebind_core.models import DEFAULTS, KEY_RULE_SPECS, ValidationType
+from rebind_core.rule_catalog import DEFAULTS, BINDINGS
+from rebind_core.types import ValidationType
 
-from .service import CONTEXT_SECTIONS, MINIGAME_SECTIONS, RebindService, _base_dir
+from .service import UI_CONTEXT_SECTIONS, UI_MINIGAME_SECTIONS, RebindService, _base_dir
 from .styles import STYLESHEET
 from .widgets import (
     KEYBOARD_ROWS, KEYCAP_LABELS, MOUSE_KEYS, NAVIGATION_ROWS, NUMPAD_ROWS,
@@ -344,7 +345,7 @@ class RebindWindow(QMainWindow):
         self.inputmap_common_path["input"].setText(state["inputmap_common_path"])
 
         for section in state["sections"]:
-            if section["title"] == MINIGAME_SECTIONS[0]:
+            if section["title"] == UI_MINIGAME_SECTIONS[0]:
                 group_header = QWidget()
                 group_header.setObjectName("category-group-header")
                 self.minigames_header = group_header
@@ -375,7 +376,7 @@ class RebindWindow(QMainWindow):
         self.navigation_layout.addStretch(1)
         self._sync_navigation()
 
-        for spec in KEY_RULE_SPECS:
+        for spec in BINDINGS:
             if spec.linked_to:
                 self.entries[spec.linked_to].textChanged.connect(
                     lambda _value, section=spec.ui_section: self._sync_section_links(section)
@@ -393,7 +394,7 @@ class RebindWindow(QMainWindow):
     def _append_section(self, section: dict[str, Any]) -> None:
         title = section["title"]
         rows_layout = self.bindings_layout
-        if title in CONTEXT_SECTIONS:
+        if title in UI_CONTEXT_SECTIONS:
             category = QToolButton()
             category.setObjectName("category-toggle")
             category.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -402,7 +403,7 @@ class RebindWindow(QMainWindow):
             category.setArrowType(Qt.ArrowType.RightArrow)
             category.setCheckable(True)
             category.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            if title in MINIGAME_SECTIONS:
+            if title in UI_MINIGAME_SECTIONS:
                 self.minigame_toggles.append(category)
             self.bindings_layout.addWidget(category)
             rows = QWidget()
@@ -495,7 +496,7 @@ class RebindWindow(QMainWindow):
             title = "Menu"
         if self.navigation_items:
             line = QFrame()
-            if title in ("Trader", MINIGAME_SECTIONS[0]):
+            if title in ("Trader", UI_MINIGAME_SECTIONS[0]):
                 line.setObjectName("section-navigation-divider")
                 line.setFixedSize(20, 1)
                 self.navigation_layout.addSpacing(9)
@@ -503,7 +504,7 @@ class RebindWindow(QMainWindow):
                 line.setObjectName("section-navigation-line")
                 line.setFixedSize(1, 9)
             self.navigation_layout.addWidget(line, alignment=Qt.AlignmentFlag.AlignHCenter)
-            if title in ("Trader", MINIGAME_SECTIONS[0]):
+            if title in ("Trader", UI_MINIGAME_SECTIONS[0]):
                 self.navigation_layout.addSpacing(9)
         button = QToolButton()
         button.setObjectName("section-navigation-dot")
@@ -521,7 +522,7 @@ class RebindWindow(QMainWindow):
         )
 
     def _navigate_to_section(self, button: QToolButton, target: QWidget) -> None:
-        scroll_target = self.minigames_header if button.toolTip() == MINIGAME_SECTIONS[0] else target
+        scroll_target = self.minigames_header if button.toolTip() == UI_MINIGAME_SECTIONS[0] else target
         self.scroll.verticalScrollBar().setValue(scroll_target.mapTo(self.page, QPoint()).y() - 16)
         self._set_active_navigation(button)
 
@@ -562,7 +563,7 @@ class RebindWindow(QMainWindow):
 
     def _sync_section_links(self, section: str) -> None:
         linked = self.link_checks[section].isChecked()
-        for spec in KEY_RULE_SPECS:
+        for spec in BINDINGS:
             if spec.ui_section != section or not spec.linked_to:
                 continue
             entry = self.entries[spec.field]

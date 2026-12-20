@@ -8,6 +8,7 @@
 	<UIPopUp3/>
 	<UIInfo/>	
 	<VHousing/>
+	<IslandHousing/>
 	<UIMainMenu/>
 	<QTE/>
 	<UIHud_HighPriority/>	
@@ -295,6 +296,8 @@
 	<Input Name="SettingViewUiCommonA2"/>
 	<Input Name="OpenAll"/>
 	<Input Name="TradeManagementMoveItem1"/>
+	<Input Name="MiniGameInput_APress"/>
+	<Input Name="MiniGameInput_ARelease"/>
 </>
 
 <SubGroupForPad Name="Key_ButtonB_SubGroup_Common" UIName="취소" UIDesc="취소" NeedHide="True">
@@ -372,6 +375,7 @@
 	<Input Name="buttonB2_release"/>
 	<Input Name="Cancel2"/>
 	<Input Name="HudCancelDetectMode"/>
+	<Input Name="MiniGameInput_BRelease"/>
 </>
 
 <InputGroup Name="ForGameAdvice_XXX" LayerName="Action">
@@ -540,22 +544,22 @@
 </InputGroup>
 <InputGroup Name="MiniGameInput" LayerName="UIHud_4">
 	<Input Name="MiniGameInput_APress">
-		<GamePad Key="buttonA" Method="downonce"/>
-		<GamePad Key="buttonA" Method="press"/>
-		<GamePad Key="buttonA" Method="release"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="downonce"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="press"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="release"/>
 		<KeyboardMouse Key="e" Method="downonce"/>
 		<KeyboardMouse Key="e" Method="press"/>
 		<KeyboardMouse Key="e" Method="release"/>
 	</>
 	<Input Name="MiniGameInput_ARelease" IgnoreGrantTime="True">
-		<GamePad Key="buttonA" Method="downonce"/>
-		<GamePad Key="buttonA" Method="release"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="downonce"/>
+		<GamePad Name="OverridePadKey" Key="buttonA" Method="release"/>
 		<KeyboardMouse Key="e" Method="downonce"/>
 		<KeyboardMouse Key="e" Method="release"/>
 	</>
 	<Input Name="MiniGameInput_BRelease" IgnoreGrantTime="True">
-		<GamePad Key="buttonB" Method="downonce"/>
-		<GamePad Key="buttonB" Method="release"/>
+		<GamePad Name="OverridePadKey" Key="buttonB" Method="downonce"/>
+		<GamePad Name="OverridePadKey" Key="buttonB" Method="release"/>
 		<KeyboardMouse Key="escape" Method="downonce"/>
 		<KeyboardMouse Key="escape" Method="release"/>
 	</>
@@ -3554,7 +3558,7 @@
 	</>
 </InputGroup>
 
-<InputGroup Name="UIHudPanelOpenMenu" LayerName="UIHud_3">
+<InputGroup Name="UIHudPanelOpenMenu" LayerName="UIHud_2">
 	<Input Name="HudMainMenuOpenMove" Consume="True">
 		<GamePad Key="padU" Method="downonce" AnalogScaleX="0.000000" AnalogScaleY="1.000000"/>
 		<GamePad Key="padD" Method="downonce" AnalogScaleX="0.000000" AnalogScaleY="-1.000000"/>
@@ -3632,17 +3636,6 @@
 	<Input Name="HudSkillSlotRelease">
 		<GamePad Name="OverridePadKey" Key="padR" Method="release"/>
 		<KeyboardMouse Name="OverrideKey" Key="`" Method="release"/>
-	</>
-</InputGroup>
-
-<InputGroup Name="DialogKnowledgeShortCut" LayerName="UIHud_2">
-	<Input Name="DialogKnowledgeShortCut" Consume="True">
-		<KeyboardMouse Key="escape" Method="press"/>
-		<KeyboardMouse Key="escape" Method="downonce"/>
-		<KeyboardMouse Key="escape" Method="release"/>
-		<GamePad Key="start" Method="press"/>
-		<GamePad Key="start" Method="downonce"/>
-		<GamePad Key="start" Method="release"/>
 	</>
 </InputGroup>
 
@@ -5852,7 +5845,7 @@
 
 	<Input Name="VHousing_ObjectRotate_UI">
 		<KeyboardMouse Key="ctrl mouseWheel" Method="analog press"/>
-		<GamePad Key="rightstick" Method="analog"/>
+		<GamePad Key="rightstick" Method="analog"/> 
 	</Input>
 
 	<Input Name="VHousing_Apply_UI">
@@ -6042,6 +6035,12 @@
 		<GamePad Key="buttonX" Method="downonce"/>
 		<GamePad Key="buttonX" Method="release"/>
 	</Input>
+
+	<Input Name="VHousing_FillPath_UI">
+		<KeyboardMouse Key="lshift mouseL" Method="downonce"/>
+		<GamePad Key="buttonLB buttonA" Method="downonce"/>
+	</>
+
 </InputGroup>
 
 <InputGroup Name="InstallModePanel" LayerName="UIHud_4">

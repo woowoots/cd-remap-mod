@@ -10,8 +10,6 @@ dist/
 .venv/
 venv/
 .env
-
-# Mod UI XML files
 Movement_keys_rebind/files/0012/ui/*.xml
-
+/docs/
 .DS_Store

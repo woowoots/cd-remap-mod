@@ -7,13 +7,32 @@ from typing import Any
 from PySide6.QtCore import QIODevice, QSaveFile
 
 from rebind_core.engine import generate_rebind_outputs
-from rebind_core.models import (
-    DEFAULTS, HOUSING_UI_GROUPS, KEY_RULE_SPECS, SECTION_BARBER, SECTION_CURSOR,
-    SECTION_HOUSING, SECTION_TRADE, SECTION_MINIGAME, SECTION_ROCK_PAPER,
-    SECTION_MILKING, SECTION_PINBALL, SECTION_CARD, SECTION_MINIGAME_COMBINATIONS, SECTION_CLAW,
-    SECTION_ARM_WRESTLING, SECTION_FISHING, ValidationType,
+from rebind_core.rule_catalog import (
+    BINDINGS,
+    DEFAULTS,
+    HOUSING_UI_SUBGROUPS,
+    UI_SECTION_ARM_WRESTLING,
+    UI_SECTION_AXIOM_FORCE,
+    UI_SECTION_BARBER,
+    UI_SECTION_CARD_MINIGAMES,
+    UI_SECTION_CLAW_MACHINE,
+    UI_SECTION_CURSOR,
+    UI_SECTION_ENTER_GAME,
+    UI_SECTION_FISHING,
+    UI_SECTION_GENERAL_MINIGAMES,
+    UI_SECTION_HOUSING,
+    UI_SECTION_MENU_ACTION_KEYS,
+    UI_SECTION_MENU_NAVIGATION,
+    UI_SECTION_MENU_NAVIGATION_2,
+    UI_SECTION_MILKING_COW,
+    UI_SECTION_MINIGAME_COMBINATIONS,
+    UI_SECTION_MOVEMENT_KEYS,
+    UI_SECTION_PINBALL,
+    UI_SECTION_ROCK_PAPER_SCISSORS,
+    UI_SECTION_TRADE,
 )
 from rebind_core.parser import get_customizable_key_rows, get_customizable_keys, normalize_user_key
+from rebind_core.types import ValidationType
 from rebind_core.validation import validate_values
 
 
@@ -35,33 +54,45 @@ REMOVED_GIMMICK_FIELDS = frozenset({
 REMOVED_GIMMICK_SECTION = "Gimmicks / interactive mechanics"
 
 
-SECTION_DESCRIPTIONS = {
-    "Movement keys": "Keep these four keys unique and separate from other groups.",
-    "Menu navigation": "Left and right must be different. These may overlap menu actions.",
-    "Menu navigation 2": "Keep these unique and separate from the other key groups.",
-    "Menu action keys": "Each slot must be unique. Actions may overlap menu navigation.",
-    "Axiom Force": "Set the hold duration in seconds. Use 0 to disable the hold.",
-    "Enter game": "Keyboard key used to continue from title and start-game prompts.",
-    SECTION_CURSOR: "Key 1 is a simultaneous combo; Key 2 is an alternative single key. Generic 'shift' is supported for the combo.",
-    SECTION_HOUSING: "Housing actions and controls.",
-    SECTION_TRADE: "Transfer items and choose the transfer modifier. Generic 'shift' is supported.",
-    SECTION_BARBER: "Toggle focused customization at the barber.",
-    SECTION_MINIGAME: "Numbered actions may have different effects in each minigame.",
+UI_SECTION_DESCRIPTIONS = {
+    UI_SECTION_MOVEMENT_KEYS: "Keep these four keys unique and separate from other groups.",
+    UI_SECTION_MENU_NAVIGATION: "Left and right must be different. These may overlap menu actions.",
+    UI_SECTION_MENU_NAVIGATION_2: "Keep these unique and separate from the other key groups.",
+    UI_SECTION_MENU_ACTION_KEYS: "Each slot must be unique. Actions may overlap menu navigation.",
+    UI_SECTION_AXIOM_FORCE: "Set the hold duration in seconds. Use 0 to disable the hold.",
+    UI_SECTION_ENTER_GAME: "Keyboard key used to continue from title and start-game prompts.",
+    UI_SECTION_CURSOR: "Key 1 is a simultaneous combo; Key 2 is an alternative single key. Generic 'shift' is supported for the combo.",
+    UI_SECTION_HOUSING: "Housing actions and controls.",
+    UI_SECTION_TRADE: "Transfer items and choose the transfer modifier. Generic 'shift' is supported.",
+    UI_SECTION_BARBER: "Toggle focused customization at the barber.",
+    UI_SECTION_GENERAL_MINIGAMES: "Numbered actions may have different effects in each minigame.",
 }
 
 
-MINIGAME_SECTIONS = (SECTION_MINIGAME, *sorted(
+UI_MINIGAME_SECTIONS = (UI_SECTION_GENERAL_MINIGAMES, *sorted(
     (
-        SECTION_ROCK_PAPER, SECTION_MILKING, SECTION_PINBALL,
-        SECTION_CARD, SECTION_CLAW,
-        SECTION_ARM_WRESTLING, SECTION_FISHING,
+        UI_SECTION_ROCK_PAPER_SCISSORS, UI_SECTION_MILKING_COW, UI_SECTION_PINBALL,
+        UI_SECTION_CARD_MINIGAMES, UI_SECTION_CLAW_MACHINE,
+        UI_SECTION_ARM_WRESTLING, UI_SECTION_FISHING,
     ),
     key=str.casefold,
 ))
 
+UI_CONTEXT_SECTIONS = (
+    UI_SECTION_TRADE, UI_SECTION_HOUSING, *UI_MINIGAME_SECTIONS,
+)
 
-CONTEXT_SECTIONS = (
-    SECTION_TRADE, SECTION_HOUSING, *MINIGAME_SECTIONS,
+
+UI_SECTION_ORDER = (
+    UI_SECTION_MOVEMENT_KEYS,
+    UI_SECTION_MENU_NAVIGATION,
+    UI_SECTION_MENU_NAVIGATION_2,
+    UI_SECTION_MENU_ACTION_KEYS,
+    UI_SECTION_AXIOM_FORCE,
+    UI_SECTION_ENTER_GAME,
+    UI_SECTION_CURSOR,
+    UI_SECTION_BARBER,
+    *UI_CONTEXT_SECTIONS,
 )
 
 
@@ -106,17 +137,17 @@ class RebindService:
 
         grouped_specs: dict[str, list[dict[str, str]]] = defaultdict(list)
         housing_groups = {
-            field: title for title, fields in HOUSING_UI_GROUPS.items() for field in fields
+            field: title for title, fields in HOUSING_UI_SUBGROUPS.items() for field in fields
         }
         housing_order = {field: index for index, field in enumerate(housing_groups)}
-        for spec in KEY_RULE_SPECS:
+        for spec in BINDINGS:
             display_section = (
-                SECTION_MINIGAME if spec.ui_section == SECTION_MINIGAME_COMBINATIONS
+                UI_SECTION_GENERAL_MINIGAMES if spec.ui_section == UI_SECTION_MINIGAME_COMBINATIONS
                 else spec.ui_section
             )
             group = (
-                housing_groups[spec.field] if spec.ui_section == SECTION_HOUSING
-                else "Combination actions" if spec.ui_section == SECTION_MINIGAME_COMBINATIONS
+                housing_groups[spec.field] if spec.ui_section == UI_SECTION_HOUSING
+                else "Combination actions" if spec.ui_section == UI_SECTION_MINIGAME_COMBINATIONS
                 else ""
             )
             grouped_specs[display_section].append(
@@ -131,21 +162,17 @@ class RebindService:
                 }
             )
 
-        grouped_specs[SECTION_HOUSING].sort(
+        grouped_specs[UI_SECTION_HOUSING].sort(
             key=lambda field: housing_order[field["field"]]
         )
-        section_order = list(grouped_specs)
-        for title in (*CONTEXT_SECTIONS, SECTION_BARBER):
-            if title in section_order:
-                section_order.remove(title)
-        cursor_index = section_order.index(SECTION_CURSOR) + 1
-        section_order[cursor_index:cursor_index] = [
-            title for title in (SECTION_BARBER, *CONTEXT_SECTIONS) if title in grouped_specs
-        ]
+        section_order = [title for title in UI_SECTION_ORDER if title in grouped_specs]
+        section_order.extend(
+            title for title in grouped_specs if title not in UI_SECTION_ORDER
+        )
         sections = [
             {
                 "title": title,
-                "description": SECTION_DESCRIPTIONS.get(title, ""),
+                "description": UI_SECTION_DESCRIPTIONS.get(title, ""),
                 "fields": fields,
             }
             for title in section_order
@@ -195,8 +222,8 @@ class RebindService:
         saved_links = data["linked_categories"]
         if not isinstance(saved_bindings, dict) or not isinstance(saved_links, dict):
             raise ValueError("Layout bindings and linked categories must be objects.")
-        specs = {spec.field: spec for spec in KEY_RULE_SPECS}
-        link_sections = {spec.ui_section for spec in KEY_RULE_SPECS if spec.linked_to}
+        specs = {spec.field: spec for spec in BINDINGS}
+        link_sections = {spec.ui_section for spec in BINDINGS if spec.linked_to}
         removed = bool(REMOVED_GIMMICK_FIELDS & set(saved_bindings) or REMOVED_GIMMICK_SECTION in saved_links)
         unknown_bindings = set(saved_bindings) - set(specs) - REMOVED_GIMMICK_FIELDS
         unknown_sections = set(saved_links) - link_sections - {REMOVED_GIMMICK_SECTION}
@@ -226,7 +253,7 @@ class RebindService:
             if not isinstance(value, bool):
                 raise ValueError(f"The link setting for '{section}' must be true or false.")
             links[section] = value
-        for spec in KEY_RULE_SPECS:
+        for spec in BINDINGS:
             if (
                 spec.linked_to and links[spec.ui_section]
                 and spec.field in saved_bindings and spec.linked_to in saved_bindings
@@ -246,7 +273,7 @@ class RebindService:
             return {"ok": False, "error": "Key bindings were not received correctly."}
 
         normalized_values: dict[str, str] = {}
-        for spec in KEY_RULE_SPECS:
+        for spec in BINDINGS:
             value = values.get(spec.field, "")
             if not isinstance(value, str):
                 return {"ok": False, "error": f"'{spec.ui_label}' must be text."}
@@ -269,7 +296,7 @@ class RebindService:
         if not is_valid:
             return {"ok": False, "error": message}
 
-        key_values = {spec.field: normalized_values[spec.field] for spec in KEY_RULE_SPECS}
+        key_values = {spec.field: normalized_values[spec.field] for spec in BINDINGS}
         inputmap_text, inputmap_common_text = generate_rebind_outputs(
             inputmap_path,
             inputmap_common_path,

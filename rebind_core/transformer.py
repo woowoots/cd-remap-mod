@@ -1,27 +1,12 @@
 
 import re
-from dataclasses import dataclass
 
-from .models import (
-    RebindConfig,
-    KEY_RULE_SPECS,
-    RuleSelector,
-    SourceFile,
-)
 from .patterns import (
     INPUT_BLOCK_RE,
     NAME_ATTR_RE,
 )
-
-
-@dataclass(frozen=True)
-class _CompiledRule:
-
-    field: str
-    source_key: str
-    markers: tuple[str, ...]
-    exact_names: tuple[str, ...]
-    selector: RuleSelector
+from .rule_catalog import BINDINGS
+from .types import BindingSpec, InputTarget, RebindConfig, SourceFile, TagSelector
 
 
 TAG_RE = re.compile(r"<([A-Za-z_][A-Za-z0-9_]*)\b[^>]*?/?>")
@@ -30,11 +15,6 @@ TAG_RE = re.compile(r"<([A-Za-z_][A-Za-z0-9_]*)\b[^>]*?/?>")
 def _attr_value(tag: str, attr: str) -> str | None:
     match = re.search(rf'\b{re.escape(attr)}="([^"]*)"', tag)
     return match.group(1) if match else None
-
-
-
-def docstring() -> str:
-    pass
 
 
 def _set_attr_value(tag: str, attr: str, value: str) -> str:
@@ -46,12 +26,7 @@ def _set_attr_value(tag: str, attr: str, value: str) -> str:
     return tag
 
 
-def docString() -> str:
-    pass
-
-
-def _selector_matches_tag(selector: RuleSelector, tag_name: str, tag: str) -> bool:
-
+def _selector_matches_tag(selector: TagSelector, tag_name: str, tag: str) -> bool:
     if selector.tag and selector.tag != tag_name:
         return False
     if selector.tags and tag_name not in selector.tags:
@@ -72,28 +47,20 @@ def _selector_matches_tag(selector: RuleSelector, tag_name: str, tag: str) -> bo
     return True
 
 
-def _target_for_source(spec, source_file: SourceFile):
-    return next((candidate for candidate in spec.targets if candidate.source_file == source_file), None)
+def _target_matches_input_name(input_name: str, target: InputTarget) -> bool:
+    if target.exact_input_names and input_name not in target.exact_input_names:
+        return False
+    return not target.input_name_substrings or any(
+        substring in input_name for substring in target.input_name_substrings
+    )
 
 
-def _matches_markers(input_name: str, markers: tuple[str, ...]) -> bool:
-    if not markers:
-        return True
-    return any(marker in input_name for marker in markers)
-
-
-_RULES_BY_SOURCE: dict[SourceFile, tuple[_CompiledRule, ...]] = {
+_BINDINGS_BY_SOURCE: dict[SourceFile, tuple[tuple[BindingSpec, InputTarget], ...]] = {
     source_file: tuple(
-        _CompiledRule(
-            field=spec.field,
-            source_key=spec.source_key,
-            markers=target.markers,
-            exact_names=target.exact_names,
-            selector=spec.selector,
-        )
-        for spec in KEY_RULE_SPECS
-        for target in [_target_for_source(spec, source_file)]
-        if target is not None and not target.ignore
+        (binding, target)
+        for binding in BINDINGS
+        for target in binding.targets
+        if target.source_file == source_file and not target.ignore
     )
     for source_file in SourceFile
 }
@@ -111,17 +78,20 @@ def transform_input_block(
     input_name = name_match.group(1) if name_match else ""
 
     applicable_rules = tuple(
-        rule
-        for rule in _RULES_BY_SOURCE[source_file]
-        if (not rule.exact_names or input_name in rule.exact_names)
-        and _matches_markers(input_name, rule.markers)
+        (binding, target)
+        for binding, target in _BINDINGS_BY_SOURCE[source_file]
+        if _target_matches_input_name(input_name, target)
     )
 
-    token_rules = [rule for rule in applicable_rules if rule.source_key]
-    direct_rules = [rule for rule in applicable_rules if not rule.source_key]
+    token_rules = [
+        binding for binding, _target in applicable_rules if binding.source_key
+    ]
+    direct_rules = [
+        binding for binding, _target in applicable_rules if not binding.source_key
+    ]
 
     active_remaps: dict[str, str] = {}
-    key_selectors: list[RuleSelector] = []
+    key_selectors: list[TagSelector] = []
     for rule in token_rules:
         active_remaps.setdefault(rule.source_key, config.key_values[rule.field])
         key_selectors.append(rule.selector)

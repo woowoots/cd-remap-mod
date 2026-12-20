@@ -11,16 +11,20 @@ from PySide6.QtCore import QPoint, QTimer, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QFrame, QLabel, QMessageBox, QToolButton
 
+from rebind_core import models as legacy_models
 from rebind_core.engine import generate_rebind_outputs
-from rebind_core.models import (
-    DEFAULTS, KEY_RULE_SPECS, RebindConfig, SECTION_HOUSING, SourceFile, ValidationType,
+from rebind_core.rule_catalog import (
+    BINDINGS, BINDING_RULE_SPECS, DEFAULTS, UI_SECTION_HOUSING,
+)
+from rebind_core.types import (
+    BindingSpec, InputTarget, RebindConfig, SourceFile, TagSelector, ValidationType,
 )
 from rebind_core.parser import get_customizable_keys
 from rebind_core.patterns import INPUT_BLOCK_RE, NAME_ATTR_RE
 from rebind_core.transformer import TAG_RE, _attr_value, process_text
 from rebind_core.validation import validate_values
 from rebind_ui.app import RebindWindow
-from rebind_ui.service import MINIGAME_SECTIONS, RebindService
+from rebind_ui.service import UI_MINIGAME_SECTIONS, RebindService
 from rebind_ui.widgets import GeneratedDialog
 
 
@@ -37,14 +41,40 @@ def input_block(text: str, name: str) -> str:
 
 
 class ContextBindingTests(unittest.TestCase):
+    def test_models_compatibility_exports(self) -> None:
+        self.assertIs(legacy_models.DEFAULTS, DEFAULTS)
+        self.assertIs(BINDING_RULE_SPECS, BINDINGS)
+        self.assertIs(legacy_models.KEY_RULE_SPECS, BINDINGS)
+        self.assertEqual(legacy_models.SECTION_HOUSING, UI_SECTION_HOUSING)
+        self.assertIs(legacy_models.RuleSpec, BindingSpec)
+        self.assertIs(legacy_models.RuleTarget, InputTarget)
+        self.assertIs(legacy_models.RuleSelector, TagSelector)
+        self.assertTrue(legacy_models.input_map(ignore=True).ignore)
+        self.assertIs(legacy_models.RebindConfig, RebindConfig)
+        self.assertIs(legacy_models.SourceFile, SourceFile)
+
+    def test_rule_defaults_are_declared_on_each_spec(self) -> None:
+        self.assertEqual({spec.field for spec in BINDINGS}, set(DEFAULTS))
+        self.assertEqual(len(BINDINGS), len({spec.field for spec in BINDINGS}))
+        self.assertEqual(
+            DEFAULTS,
+            {binding.field: binding.default_value for binding in BINDINGS},
+        )
+        for spec in BINDINGS:
+            with self.subTest(field=spec.field):
+                self.assertEqual(spec.default_value, DEFAULTS[spec.field])
+                sources = [target.source_file for target in spec.targets]
+                self.assertEqual(len(sources), len(set(sources)))
+                self.assertFalse(any(target.ignore for target in spec.targets))
+
     def test_context_rules_match_real_keyboard_bindings(self) -> None:
         source_text = {
             source: (SOURCES / f"{source.value}.xml").read_text(encoding="utf-8")
             for source in SourceFile
         }
-        for spec in KEY_RULE_SPECS:
+        for spec in BINDINGS:
             for target in spec.targets:
-                for name in target.exact_names:
+                for name in target.exact_input_names:
                     with self.subTest(field=spec.field, source=target.source_file, name=name):
                         body = input_block(source_text[target.source_file], name)
                         self.assertTrue(any(
@@ -285,7 +315,7 @@ class ContextBindingUiTests(unittest.TestCase):
             button.text(): button for button in self.window.findChildren(QToolButton)
             if button.objectName() == "category-toggle"
         }
-        context[SECTION_HOUSING].setChecked(True)
+        context[UI_SECTION_HOUSING].setChecked(True)
         context["Fishing"].setChecked(True)
         bindings = self.window._binding_values()
         links = {title: check.isChecked() for title, check in self.window.link_checks.items()}
@@ -295,13 +325,13 @@ class ContextBindingUiTests(unittest.TestCase):
         ):
             button.click()
             self.app.processEvents()
-            for title in MINIGAME_SECTIONS:
+            for title in UI_MINIGAME_SECTIONS:
                 self.assertEqual(context[title].isChecked(), expanded)
                 self.assertEqual(
                     context[title].arrowType(),
                     Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow,
                 )
-            self.assertTrue(context[SECTION_HOUSING].isChecked())
+            self.assertTrue(context[UI_SECTION_HOUSING].isChecked())
             self.assertFalse(context["Trader"].isChecked())
             self.assertEqual(self.window._binding_values(), bindings)
             self.assertEqual(
@@ -313,7 +343,7 @@ class ContextBindingUiTests(unittest.TestCase):
         for _ in range(5):
             self.app.processEvents()
         expected = [
-            "Movement keys", "Menu", "Trader", SECTION_HOUSING,
+            "Movement keys", "Menu", "Trader", UI_SECTION_HOUSING,
             "General minigames", "Arm wrestling", "Card minigames", "Claw machine",
             "Fishing", "Milking cow", "Pinball", "Rock paper scissors",
         ]
@@ -322,7 +352,7 @@ class ContextBindingUiTests(unittest.TestCase):
         self.assertEqual(len(dividers), 2)
         buttons = dict((button.toolTip(), button) for button, _target in self.window.navigation_items)
         for divider, before, after in zip(
-            dividers, ("Menu", SECTION_HOUSING), ("Trader", "General minigames")
+            dividers, ("Menu", UI_SECTION_HOUSING), ("Trader", "General minigames")
         ):
             self.assertGreater(divider.y(), buttons[before].geometry().bottom())
             self.assertLess(divider.geometry().bottom(), buttons[after].y())
@@ -360,7 +390,7 @@ class ContextBindingUiTests(unittest.TestCase):
         self.assertEqual(main_scrollbar.value(), main_position)
 
         housing_button, housing = next(
-            item for item in self.window.navigation_items if item[0].toolTip() == SECTION_HOUSING
+            item for item in self.window.navigation_items if item[0].toolTip() == UI_SECTION_HOUSING
         )
         self.assertIsInstance(housing, QToolButton)
         housing.click()
@@ -430,7 +460,7 @@ class ContextBindingUiTests(unittest.TestCase):
         self.window.show()
         toggle = next(
             button for button in self.window.findChildren(QToolButton)
-            if button.objectName() == "category-toggle" and button.text() == SECTION_HOUSING
+            if button.objectName() == "category-toggle" and button.text() == UI_SECTION_HOUSING
         )
         for width, height in ((760, 900), (460, 480)):
             self.window.resize(width, height)
@@ -618,7 +648,7 @@ class ContextBindingUiTests(unittest.TestCase):
 
     def test_minigame_labels_do_not_include_default_keys(self) -> None:
         sections = self.window.service.get_initial_state()["sections"]
-        minigames = [section for section in sections if section["title"] in MINIGAME_SECTIONS]
+        minigames = [section for section in sections if section["title"] in UI_MINIGAME_SECTIONS]
         fields = {field["field"]: field for section in minigames for field in section["fields"]}
         self.assertEqual(fields["card_a"]["label"], "Card action 1")
         self.assertEqual(fields["card_y2"]["label"], "Card action 3 - alternative")
@@ -634,7 +664,7 @@ class ContextBindingUiTests(unittest.TestCase):
 
     def test_minigame_end_actions_are_last_and_other_actions_renumbered(self) -> None:
         sections = self.window.service.get_initial_state()["sections"]
-        minigames = [section for section in sections if section["title"] in MINIGAME_SECTIONS]
+        minigames = [section for section in sections if section["title"] in UI_MINIGAME_SECTIONS]
         for section in minigames:
             groups: dict[str, list[dict[str, str]]] = {}
             for field in section["fields"]:
@@ -677,11 +707,11 @@ class ContextBindingUiTests(unittest.TestCase):
 
     def test_housing_controls_are_grouped_by_task(self) -> None:
         sections = self.window.service.get_initial_state()["sections"]
-        housing = next(section for section in sections if section["title"] == SECTION_HOUSING)
+        housing = next(section for section in sections if section["title"] == UI_SECTION_HOUSING)
         fields = housing["fields"]
         self.assertEqual(
             {field["field"] for field in fields},
-            {spec.field for spec in KEY_RULE_SPECS if spec.ui_section == SECTION_HOUSING},
+            {spec.field for spec in BINDINGS if spec.ui_section == UI_SECTION_HOUSING},
         )
         self.assertEqual(len(fields), len({field["field"] for field in fields}))
         groups = {field["field"]: field["group"] for field in fields}
@@ -709,7 +739,7 @@ class ContextBindingUiTests(unittest.TestCase):
         self.app.processEvents()
         toggle = next(
             button for button in self.window.findChildren(QToolButton)
-            if button.objectName() == "category-toggle" and button.text() == SECTION_HOUSING
+            if button.objectName() == "category-toggle" and button.text() == UI_SECTION_HOUSING
         )
         toggle.click()
         headings = [
@@ -721,7 +751,7 @@ class ContextBindingUiTests(unittest.TestCase):
             "Navigation and menus", "Camera, floors and modifiers",
         ])
         self.assertFalse(self.window.entries["housing_delete"].isEnabled())
-        self.window.link_checks[SECTION_HOUSING].setChecked(False)
+        self.window.link_checks[UI_SECTION_HOUSING].setChecked(False)
         self.assertTrue(self.window.entries["housing_delete"].isEnabled())
 
     def test_real_confirmation_dialog_preserves_scroll(self) -> None:

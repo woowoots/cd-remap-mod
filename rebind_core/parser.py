@@ -2,10 +2,12 @@
 import html
 import re
 
-from .models import ALLOW_CUSTOMIZE_DEFAULTS, KEY_RULE_SPECS
+from .rule_catalog import ALLOW_CUSTOMIZE_DEFAULTS, BINDINGS
 from .patterns import ALLOW_CUSTOMIZE_SECTION_RE, KEYBOARD_MOUSE_KEY_RE
 
-_PRIMARY_ROW_MARKERS = tuple(s.source_key for s in KEY_RULE_SPECS if s.primary_customize_marker)
+_PRIMARY_CUSTOMIZE_ROW_SOURCE_KEYS = tuple(
+    binding.source_key for binding in BINDINGS if binding.is_primary_customize_key_source
+)
 
 
 def normalize_user_key(value: str) -> str:
@@ -81,7 +83,7 @@ def get_customizable_key_rows(text: str) -> list[str]:
 
 def _is_primary_customize_key_entry(tokens: list[str]) -> bool:
     return (
-        all(m in tokens for m in _PRIMARY_ROW_MARKERS)
+        all(m in tokens for m in _PRIMARY_CUSTOMIZE_ROW_SOURCE_KEYS)
         and "[" in tokens
         and "]" in tokens
     )

@@ -32,14 +32,26 @@ _DEFAULT_KEY_UNIQUENESS_MESSAGE = (
 
 
 def validate_values(values: dict[str, str], available_keys: list[str]) -> tuple[bool, str]:
+    alternatives: dict[str, list[str]] = {}
     for spec in BINDINGS:
-        if not values.get(spec.field, ""):
+        if spec.field not in values or (
+            not values[spec.field].strip() and not spec.alternative_group
+        ):
             return False, f"Please fill in '{spec.field}'."
+        if spec.alternative_group:
+            alternatives.setdefault(spec.alternative_group, []).append(values[spec.field].strip())
+
+    for group, keys in alternatives.items():
+        if not any(keys):
+            return False, f"'{group}' requires at least one key."
 
     allowed = set(available_keys)
     key_tokens: dict[str, list[str]] = {}
     for spec in BINDINGS:
         val = values[spec.field]
+        if spec.alternative_group and not val.strip():
+            key_tokens[spec.field] = []
+            continue
         if spec.validation == ValidationType.NON_NEGATIVE_FLOAT:
             try:
                 n = float(val.strip())

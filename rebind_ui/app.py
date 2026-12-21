@@ -2,8 +2,8 @@ import os
 import sys
 from typing import Any
 
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt
-from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
+from PySide6.QtCore import QEvent, QObject, QPoint, QSignalBlocker, Qt, QTimer
+from PySide6.QtGui import QCloseEvent, QFocusEvent, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QFrame, QFileDialog, QFormLayout, QGridLayout,
     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 from rebind_core.rule_catalog import DEFAULTS, BINDINGS
 from rebind_core.types import ValidationType
 
-from .service import UI_CONTEXT_SECTIONS, UI_MINIGAME_SECTIONS, RebindService, _base_dir
+from .service import UI_CONTEXT_SECTIONS, RebindService, _base_dir
 from .styles import STYLESHEET
 from .widgets import (
     KEYBOARD_ROWS, KEYCAP_LABELS, MOUSE_KEYS, NAVIGATION_ROWS, NUMPAD_ROWS,
@@ -26,19 +26,29 @@ class RebindWindow(QMainWindow):
         super().__init__()
         self.service = service
         self.entries: dict[str, QLineEdit] = {}
+        self.reference_entries: dict[str, QLineEdit] = {}
         self.combo_entries: dict[str, QLineEdit] = {}
         self.link_checks: dict[str, QCheckBox] = {}
-        self.minigame_toggles: list[QToolButton] = []
+        self.context_toggles: list[QToolButton] = []
         self.navigation_items: list[tuple[QToolButton, QWidget]] = []
         self._layout_path = ""
         self._active_entry: QLineEdit | None = None
         self._original_value = ""
+        self._applying_layout = False
+        self._session_dirty = False
+        self._session_suspended = False
+        self._session_save_error = ""
+        self._session_timer = QTimer(self)
+        self._session_timer.setSingleShot(True)
+        self._session_timer.setInterval(400)
+        self._session_timer.timeout.connect(self._save_session_snapshot)
         self.setWindowTitle("Crimson Desert Key Rebind")
         self.setMinimumSize(510, 480)
         self.resize(810, 900)
         self.setStyleSheet(STYLESHEET)
         self._build_ui()
         self._load_initial_state()
+        self._initialize_session()
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
@@ -128,6 +138,7 @@ class RebindWindow(QMainWindow):
         entry.deselect()
         self._set_row_active(entry, False)
         entry.clearFocus()
+        self._queue_session_save()
 
     @staticmethod
     def _set_row_active(entry: QLineEdit, active: bool) -> None:
@@ -206,6 +217,12 @@ class RebindWindow(QMainWindow):
         self.save_layout_button.clicked.connect(self._save_layout)
         topbar.addWidget(self.save_layout_button)
         layout.addLayout(topbar)
+        self.remember_layout_check = QCheckBox("Remember my layout between sessions")
+        self.remember_layout_check.setToolTip(
+            "Automatically restore and save a separate session snapshot, not your named layouts."
+            f"\nStored in: {self.service.settings_dir}"
+        )
+        layout.addWidget(self.remember_layout_check, alignment=Qt.AlignmentFlag.AlignRight)
         self.layout_status = QLabel()
         self.layout_status.setObjectName("layout-status")
         self.layout_status.setTextFormat(Qt.TextFormat.PlainText)
@@ -345,29 +362,29 @@ class RebindWindow(QMainWindow):
         self.inputmap_common_path["input"].setText(state["inputmap_common_path"])
 
         for section in state["sections"]:
-            if section["title"] == UI_MINIGAME_SECTIONS[0]:
+            if section["title"] == UI_CONTEXT_SECTIONS[0]:
                 group_header = QWidget()
                 group_header.setObjectName("category-group-header")
-                self.minigames_header = group_header
+                self.context_header = group_header
                 header_layout = QHBoxLayout(group_header)
                 header_layout.setContentsMargins(0, 0, 12, 0)
                 header_layout.setSpacing(8)
-                heading = QLabel("MINIGAMES")
+                heading = QLabel("CATEGORIES")
                 heading.setObjectName("category-group-heading")
                 header_layout.addWidget(heading)
                 header_layout.addStretch(1)
-                self.expand_minigames_button = QToolButton()
-                self.collapse_minigames_button = QToolButton()
+                self.expand_categories_button = QToolButton()
+                self.collapse_categories_button = QToolButton()
                 for button, text, expanded in (
-                    (self.expand_minigames_button, "Expand all", True),
-                    (self.collapse_minigames_button, "Collapse all", False),
+                    (self.expand_categories_button, "Expand all", True),
+                    (self.collapse_categories_button, "Collapse all", False),
                 ):
                     button.setObjectName("category-group-action")
                     button.setText(text)
-                    button.setAccessibleName(f"{text} minigames")
+                    button.setAccessibleName(f"{text} categories")
                     button.setCursor(Qt.CursorShape.PointingHandCursor)
                     button.clicked.connect(
-                        lambda _checked, expand=expanded: self._set_minigames_expanded(expand)
+                        lambda _checked, expand=expanded: self._set_categories_expanded(expand)
                     )
                     header_layout.addWidget(button)
                 self.bindings_layout.addWidget(group_header)
@@ -381,6 +398,13 @@ class RebindWindow(QMainWindow):
                 self.entries[spec.linked_to].textChanged.connect(
                     lambda _value, section=spec.ui_section: self._sync_section_links(section)
                 )
+        for section in state["sections"]:
+            for field in section["fields"]:
+                if field["reference_to"]:
+                    source = self.entries[field["reference_to"]]
+                    reference = self.reference_entries[field["field"]]
+                    source.textChanged.connect(reference.setText)
+                    reference.setText(source.text())
         for section in self.link_checks:
             self._sync_section_links(section)
 
@@ -403,8 +427,7 @@ class RebindWindow(QMainWindow):
             category.setArrowType(Qt.ArrowType.RightArrow)
             category.setCheckable(True)
             category.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            if title in UI_MINIGAME_SECTIONS:
-                self.minigame_toggles.append(category)
+            self.context_toggles.append(category)
             self.bindings_layout.addWidget(category)
             rows = QWidget()
             rows_layout = QVBoxLayout(rows)
@@ -434,13 +457,31 @@ class RebindWindow(QMainWindow):
             category_label.setToolTip(section["description"])
             self.bindings_layout.addWidget(category_label)
             self._add_navigation_item(title, category_label)
-        previous_group = ""
+        previous_group: str | None = None
         for field in section["fields"]:
-            if field["group"] and field["group"] != previous_group:
-                group_label = QLabel(field["group"])
-                group_label.setObjectName("binding-subheading")
-                rows_layout.addWidget(group_label)
+            if field["group"] != previous_group:
+                if field["group"]:
+                    group_label = QLabel(field["group"])
+                    group_label.setObjectName("binding-subheading")
+                    rows_layout.addWidget(group_label)
                 previous_group = field["group"]
+                alternatives = [
+                    item for item in section["fields"]
+                    if item["group"] == field["group"] and item["alternative_group"]
+                ]
+                if alternatives:
+                    note = "Key 1 or Key 2 may be left blank; keep at least one set."
+                    if any(item["validation"] == ValidationType.KEY_COMBO.value for item in alternatives):
+                        note += " To disable Key 1, clear both combo fields."
+                    description = QLabel(note)
+                    description.setObjectName("category-description")
+                    description.setWordWrap(True)
+                    rows_layout.addWidget(description)
+                if field["group_description"]:
+                    description = QLabel(field["group_description"])
+                    description.setObjectName("category-description")
+                    description.setWordWrap(True)
+                    rows_layout.addWidget(description)
                 link_section = field["link_section"]
                 if link_section != title and any(
                     item["linked_to"] and item["link_section"] == link_section
@@ -477,10 +518,25 @@ class RebindWindow(QMainWindow):
                 entry.setAccessibleName(
                     f"{field['label']} key {index + 1}" if is_combo else field["label"]
                 )
-                entry.setToolTip(section["description"])
+                tooltip = field["group_description"] or section["description"]
+                if field["alternative_group"]:
+                    tooltip += "\nKey 1 and Key 2 are alternatives; at least one must be set."
+                    tooltip += (
+                        "\nClear both combo fields to disable Key 1."
+                        if is_combo else
+                        "\nLeave this blank to use only the other alternative."
+                    )
+                entry.setToolTip(tooltip.strip())
                 if not index:
                     name.setBuddy(entry)
-                    self.entries[field["field"]] = entry
+                    if field["reference_to"]:
+                        self.reference_entries[field["field"]] = entry
+                        entry.setEnabled(False)
+                        entry.setCursor(Qt.CursorShape.ArrowCursor)
+                        row.setProperty("editable", False)
+                        row.setCursor(Qt.CursorShape.ArrowCursor)
+                    else:
+                        self.entries[field["field"]] = entry
                 else:
                     self.combo_entries[field["field"]] = entry
                 if field["validation"] == "non_negative_float":
@@ -497,7 +553,7 @@ class RebindWindow(QMainWindow):
             title = "Menu"
         if self.navigation_items:
             line = QFrame()
-            if title in ("Barber", UI_MINIGAME_SECTIONS[0]):
+            if title == UI_CONTEXT_SECTIONS[0]:
                 line.setObjectName("section-navigation-divider")
                 line.setFixedSize(20, 1)
                 self.navigation_layout.addSpacing(9)
@@ -505,7 +561,7 @@ class RebindWindow(QMainWindow):
                 line.setObjectName("section-navigation-line")
                 line.setFixedSize(1, 9)
             self.navigation_layout.addWidget(line, alignment=Qt.AlignmentFlag.AlignHCenter)
-            if title in ("Barber", UI_MINIGAME_SECTIONS[0]):
+            if title == UI_CONTEXT_SECTIONS[0]:
                 self.navigation_layout.addSpacing(9)
         button = QToolButton()
         button.setObjectName("section-navigation-dot")
@@ -523,7 +579,7 @@ class RebindWindow(QMainWindow):
         )
 
     def _navigate_to_section(self, button: QToolButton, target: QWidget) -> None:
-        scroll_target = self.minigames_header if button.toolTip() == UI_MINIGAME_SECTIONS[0] else target
+        scroll_target = self.context_header if button.toolTip() == UI_CONTEXT_SECTIONS[0] else target
         self.scroll.verticalScrollBar().setValue(scroll_target.mapTo(self.page, QPoint()).y() - 16)
         self._set_active_navigation(button)
 
@@ -549,9 +605,9 @@ class RebindWindow(QMainWindow):
         self.page.adjustSize()
         self._sync_navigation()
 
-    def _set_minigames_expanded(self, expanded: bool) -> None:
+    def _set_categories_expanded(self, expanded: bool) -> None:
         self._finish_edit()
-        for toggle in self.minigame_toggles:
+        for toggle in self.context_toggles:
             toggle.setChecked(expanded)
 
     def _add_link_check(self, layout: QVBoxLayout, section: str) -> None:
@@ -689,6 +745,125 @@ class RebindWindow(QMainWindow):
         self._layout_feedback(message, "error")
         QMessageBox.warning(self, "Layout error", message)
 
+    def _layout_bindings(self) -> dict[str, str | list[str]]:
+        return {
+            field: [entry.text(), self.combo_entries[field].text()]
+            if field in self.combo_entries else entry.text()
+            for field, entry in self.entries.items()
+        }
+
+    def _initialize_session(self) -> None:
+        if not self.entries:
+            self.remember_layout_check.setEnabled(False)
+            return
+        try:
+            enabled, self._layout_path = self.service.load_session_preferences()
+        except (OSError, UnicodeError, ValueError) as exc:
+            self.remember_layout_check.setEnabled(False)
+            self._session_suspended = True
+            self._layout_feedback(f"Could not read session settings: {exc}", "error")
+            return
+        self.remember_layout_check.setChecked(enabled)
+        self.remember_layout_check.toggled.connect(self._toggle_remember_layout)
+        for entry in (*self.entries.values(), *self.combo_entries.values()):
+            entry.textChanged.connect(self._session_changed)
+        for check in self.link_checks.values():
+            check.toggled.connect(self._session_changed)
+        if not enabled:
+            return
+        try:
+            bindings, links, missing, removed = self.service.load_layout(self.service.session_path)
+        except FileNotFoundError:
+            return
+        except (OSError, UnicodeError, ValueError) as exc:
+            self._session_suspended = True
+            self._layout_feedback(
+                f"Could not restore the previous session: {exc} "
+                "Automatic saving is paused. Load a layout or reset defaults to resume.",
+                "error", self.service.session_path,
+            )
+            return
+        self._apply_layout(bindings, links)
+        self._loaded_layout_feedback(
+            "Previous session restored", missing, removed, self.service.session_path
+        )
+
+    def _persist_session_preferences(self, context: str = "") -> bool:
+        if not self.remember_layout_check.isEnabled():
+            self._layout_feedback(
+                f"{context}Session settings are unavailable; they were not overwritten.", "error"
+            )
+            return False
+        try:
+            self.service.save_session_preferences(
+                self.remember_layout_check.isChecked(), self._layout_path
+            )
+        except (OSError, UnicodeError) as exc:
+            self._layout_feedback(f"{context}Could not save session settings: {exc}", "error")
+            return False
+        return True
+
+    def _toggle_remember_layout(self, enabled: bool) -> None:
+        self._finish_edit()
+        if not self._persist_session_preferences():
+            with QSignalBlocker(self.remember_layout_check):
+                self.remember_layout_check.setChecked(not enabled)
+            return
+        self._session_timer.stop()
+        if enabled:
+            self._session_changed()
+
+    def _session_changed(self, *_args: str | bool) -> None:
+        if self._applying_layout:
+            return
+        self._session_dirty = True
+        self._queue_session_save()
+
+    def _queue_session_save(self) -> None:
+        if (
+            self._session_dirty and self.remember_layout_check.isChecked()
+            and not self._session_suspended and self._active_entry is None
+        ):
+            self._session_timer.start()
+
+    def _save_session_snapshot(self) -> bool:
+        if (
+            not self._session_dirty or not self.remember_layout_check.isChecked()
+            or self._session_suspended or self._active_entry is not None
+        ):
+            return True
+        try:
+            os.makedirs(self.service.settings_dir, exist_ok=True)
+            self.service.save_layout(
+                self.service.session_path, self._layout_bindings(),
+                {section: check.isChecked() for section, check in self.link_checks.items()},
+            )
+        except (OSError, UnicodeError) as exc:
+            self._session_save_error = f"Could not automatically save the session: {exc}"
+            self._layout_feedback(self._session_save_error, "error")
+            return False
+        self._session_dirty = False
+        if self._session_save_error and self.layout_status.text() == self._session_save_error:
+            self._layout_feedback("Session saved automatically.", "success", self.service.session_path)
+        self._session_save_error = ""
+        return True
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        self._finish_edit()
+        self._session_timer.stop()
+        if not self._save_session_snapshot():
+            choice = QMessageBox.question(
+                self, "Session save failed",
+                f"{self.layout_status.text()}\nClose without saving?",
+                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            if choice != QMessageBox.StandardButton.Discard:
+                event.ignore()
+                return
+            self._session_dirty = False
+        super().closeEvent(event)
+
     def _save_layout(self) -> None:
         self._finish_edit()
         path, _ = QFileDialog.getSaveFileName(
@@ -699,11 +874,7 @@ class RebindWindow(QMainWindow):
             return
         if not os.path.splitext(path)[1]:
             path += ".json"
-        bindings: dict[str, str | list[str]] = {
-            field: [entry.text(), self.combo_entries[field].text()]
-            if field in self.combo_entries else entry.text()
-            for field, entry in self.entries.items()
-        }
+        bindings = self._layout_bindings()
         links = {section: check.isChecked() for section, check in self.link_checks.items()}
         try:
             self.service.save_layout(path, bindings, links)
@@ -712,6 +883,7 @@ class RebindWindow(QMainWindow):
             return
         self._layout_path = path
         self._layout_feedback(f"Layout saved: {os.path.basename(path)}", "success", path)
+        self._persist_session_preferences("Layout saved. ")
 
     def _load_layout(self) -> None:
         self._finish_edit()
@@ -725,38 +897,48 @@ class RebindWindow(QMainWindow):
         except (OSError, UnicodeError, ValueError) as exc:
             self._layout_error(f"Could not load layout: {exc}")
             return
-        for check in self.link_checks.values():
-            check.setChecked(False)
-        for field, value in bindings.items():
-            if isinstance(value, list):
-                self.entries[field].setText(value[0])
-                self.combo_entries[field].setText(value[1])
-            else:
-                self.entries[field].setText(value)
-        for section, linked in links.items():
-            self.link_checks[section].setChecked(linked)
+        self._apply_layout(bindings, links)
         self._layout_path = path
-        message = f"Layout loaded: {os.path.basename(path)}"
+        self._loaded_layout_feedback(f"Layout loaded: {os.path.basename(path)}", missing, removed_settings, path)
+        self._persist_session_preferences("Layout loaded. ")
+        self._session_suspended = False
+        self._session_changed()
+
+    def _loaded_layout_feedback(self, message: str, missing: int, removed: bool, path: str) -> None:
         if missing:
             message += f" ({missing} missing settings initialized from defaults or menu links.)"
-        if removed_settings:
+        if removed:
             message += " Removed settings were ignored."
         self._layout_feedback(message, "success", path)
 
-    def _reset_defaults(self) -> None:
-        self._finish_edit()
-        for check in self.link_checks.values():
-            check.setChecked(True)
-        for field, value in DEFAULTS.items():
-            if field in self.entries:
-                if field in self.combo_entries:
-                    first, second = value.split()
-                    self.entries[field].setText(first)
-                    self.combo_entries[field].setText(second)
+    def _apply_layout(self, bindings: dict[str, str | list[str]], links: dict[str, bool]) -> None:
+        self._applying_layout = True
+        try:
+            for check in self.link_checks.values():
+                check.setChecked(False)
+            for field, value in bindings.items():
+                if isinstance(value, list):
+                    self.entries[field].setText(value[0])
+                    self.combo_entries[field].setText(value[1])
                 else:
                     self.entries[field].setText(value)
-        for section in self.link_checks:
-            self._sync_section_links(section)
+            for section, linked in links.items():
+                self.link_checks[section].setChecked(linked)
+        finally:
+            self._applying_layout = False
+
+    def _reset_defaults(self) -> None:
+        self._finish_edit()
+        self._apply_layout(
+            {field: value.split() if field in self.combo_entries else value
+             for field, value in DEFAULTS.items()},
+            {section: True for section in self.link_checks},
+        )
+        was_suspended = self._session_suspended
+        self._session_suspended = False
+        self._session_changed()
+        if was_suspended and self.remember_layout_check.isChecked():
+            self._layout_feedback("Automatic session saving resumed.", "success")
         self._set_status("Default bindings restored.")
 
     def _generate(self) -> None:

@@ -126,10 +126,10 @@ QLabel#combo-separator { color: #594e40; font-size: 13px; font-weight: 700; }
 QLabel#status { color: #6b6051; font-size: 12px; }
 QLabel#status[kind="success"] { color: #2a8062; }
 QLabel#status[kind="error"] { color: #ae4239; }
-QScrollBar:vertical { width: 10px; margin: 0; background: transparent; }
-QScrollBar::handle:vertical { min-height: 24px; border-radius: 4px; background: #c7b89d; }
+QScrollBar:vertical { width: 4px; margin: 0; background: transparent; }
+QScrollBar::handle:vertical { min-height: 24px; border-radius: 2px; background: #c7b89d; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-QScrollBar:horizontal { height: 10px; margin: 0; background: transparent; }
-QScrollBar::handle:horizontal { min-width: 24px; border-radius: 4px; background: #c7b89d; }
+QScrollBar:horizontal { height: 4px; margin: 0; background: transparent; }
+QScrollBar::handle:horizontal { min-width: 24px; border-radius: 2px; background: #c7b89d; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
 """

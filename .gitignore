@@ -11,5 +11,5 @@ dist/
 venv/
 .env
 Movement_keys_rebind/files/0012/ui/*.xml
-/docs/
+/docs/*
 .DS_Store

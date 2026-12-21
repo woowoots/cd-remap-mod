@@ -175,6 +175,8 @@ def _input_action_binding(
     ui_label: str,
     linked_to: str,
     targets: tuple[InputTarget, ...],
+    allow_movement_keys: bool = False,
+    alternative_group: str = "",
 ) -> BindingSpec:
     """Declare a targeted action whose default is also its original XML key."""
     return BindingSpec(
@@ -185,11 +187,12 @@ def _input_action_binding(
             values=(default_value,),
             token_values=True,
         ),
-        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_MOVEMENT,),
+        disjoint_from_key_groups=() if allow_movement_keys else (KEY_UNIQUENESS_GROUP_MOVEMENT,),
         extra_allowed_keys=("shift",) if default_value == "shift" else (),
         ui_section=ui_section,
         ui_label=ui_label,
         linked_to=linked_to,
+        alternative_group=alternative_group,
         default_value=default_value,
     )
 
@@ -404,6 +407,7 @@ BINDINGS: tuple[BindingSpec, ...] = (
         extra_allowed_keys=("shift",),
         ui_section=UI_SECTION_CURSOR,
         ui_label="Cursor visibility — Key 1 (combo)",
+        alternative_group="Cursor visibility",
         default_value="ctrl shift",
     ),
     BindingSpec(
@@ -413,6 +417,7 @@ BINDINGS: tuple[BindingSpec, ...] = (
         disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_MOVEMENT, KEY_UNIQUENESS_GROUP_MENU_ACTION, KEY_UNIQUENESS_GROUP_MENU_NAVIGATION, KEY_UNIQUENESS_GROUP_MENU_NAVIGATION_2),
         ui_section=UI_SECTION_CURSOR,
         ui_label="Cursor visibility — Key 2",
+        alternative_group="Cursor visibility",
         default_value="rctrl",
     ),
     # Housing controls
@@ -787,90 +792,41 @@ BINDINGS: tuple[BindingSpec, ...] = (
         targets=(input_map_common_exact_names("VHousing_Demolish_Group_UI"),),
     ),
 
-    # General minigames
+    # This generic UI input is shared by equipment details and scissors.
     _input_action_binding(
-        field="minigame_key_a", default_value="f",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Gameplay action 1", linked_to="slot4",
-        targets=(input_map_exact_names("Key_MiniGame_A"),),
-    ),
-    _input_action_binding(
-        field="minigame_key_b", default_value="t",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Gameplay action 2", linked_to="slot5",
-        targets=(input_map_exact_names("Key_MiniGame_B", "Key_MiniGame_Press_B"),),
-    ),
-    _input_action_binding(
-        field="minigame_key_x", default_value="e",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Gameplay action 3", linked_to="slot2",
-        targets=(
-            input_map_exact_names("Key_MiniGame_X", "Key_MiniGame_Press_X", "Key_MiniGame_Release_X"),
-        ),
-    ),
-    _input_action_binding(
-        field="minigame_key_y", default_value="r",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Gameplay action 4", linked_to="slot3",
-        targets=(input_map_exact_names("Key_MiniGame_Y"),),
-    ),
-    _input_action_binding(
-        field="minigame_a", default_value="e",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Menu action 1", linked_to="slot2",
-        targets=(input_map_common_exact_names("MiniGameInput_APress", "MiniGameInput_ARelease"),),
-    ),
-    _input_action_binding(
-        field="minigame_x", default_value="u",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Menu action 2", linked_to="",
-        targets=(input_map_common_exact_names("MiniGameInput_XRelease", "MiniGameInput_DpadL_Release"),),
-    ),
-    _input_action_binding(
-        field="minigame_y", default_value="r",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Menu action 3", linked_to="slot3",
-        targets=(input_map_common_exact_names("MiniGameInput_YRelease"),),
-    ),
-    _input_action_binding(
-        field="minigame_guide_previous", default_value="z",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Previous guide page", linked_to="menu_left2",
-        targets=(input_map_common_exact_names("MiniGameGuidePrevPage"),),
-    ),
-    _input_action_binding(
-        field="minigame_guide_next", default_value="c",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Next guide page", linked_to="menu_right2",
-        targets=(input_map_common_exact_names("MiniGameGuideNextPage"),),
-    ),
-    _input_action_binding(
-        field="minigame_leaderboard_name", default_value="g",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Change leaderboard name", linked_to="slot6",
-        targets=(input_map_common_exact_names("MiniGameLeaderboardChangeName"),),
-    ),
-    _input_action_binding(
-        field="minigame_b", default_value="escape",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="End", linked_to="",
-        targets=(input_map_common_exact_names("MiniGameInput_BRelease"),),
-    ),
-    _input_action_binding(
-        field="minigame_guide_close", default_value="escape",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Close guide or leaderboard", linked_to="",
-        targets=(input_map_common_exact_names("MiniGameGuideClose", "MiniGameLeaderboardClose"),),
+        field="ui_details", default_value="u",
+        ui_section=UI_SECTION_MENU_ACTION_KEYS, ui_label="Equipment details", linked_to="",
+        targets=(input_map_common_exact_names("UiCommonX2"),),
     ),
 
-    # Rock paper scissors
+    # General minigames
     _input_action_binding(
-        field="rock_paper_a", default_value="e",
-        ui_section=UI_SECTION_ROCK_PAPER_SCISSORS, ui_label="Action 1", linked_to="slot2",
-        targets=(input_map_common_exact_names("RockPaperSciAPress"),),
+        field="minigame_start", default_value="e",
+        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Start / Bet", linked_to="",
+        targets=(input_map_common_exact_names(
+            "MiniGameInput_APress", "MiniGameInput_ARelease",
+            "CardMiniGameButtonA", "CardMiniGameButtonAPress", "CardMiniGameButtonA2",
+        ),),
+        allow_movement_keys=True,
     ),
     _input_action_binding(
-        field="rock_paper_x", default_value="u",
-        ui_section=UI_SECTION_ROCK_PAPER_SCISSORS, ui_label="Action 2", linked_to="",
-        targets=(input_map_common_exact_names("RockPaperSciXPress"),),
+        field="minigame_instructions", default_value="z",
+        ui_section=UI_SECTION_GENERAL_MINIGAMES,
+        ui_label="Instructions / card combinations", linked_to="",
+        targets=(input_map_common_exact_names("CardCombinationPress2"),),
+        allow_movement_keys=True,
     ),
     _input_action_binding(
-        field="rock_paper_y", default_value="r",
-        ui_section=UI_SECTION_ROCK_PAPER_SCISSORS, ui_label="Action 3", linked_to="slot3",
-        targets=(input_map_common_exact_names("RockPaperSciYPress"),),
+        field="minigame_leaderboard", default_value="x",
+        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Leaderboard / scores", linked_to="",
+        targets=(input_map_common_exact_names("MiniGameOpenLeaderboard"),),
+        allow_movement_keys=True,
     ),
     _input_action_binding(
-        field="rock_paper_b", default_value="escape",
-        ui_section=UI_SECTION_ROCK_PAPER_SCISSORS, ui_label="Cancel / close", linked_to="",
-        targets=(input_map_common_exact_names("RockPaperSciBPress"),),
+        field="minigame_cancel", default_value="escape",
+        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Cancel / Stop", linked_to="",
+        targets=(input_map_common_exact_names("FishingEndButton", "MilkingCowEndButton"),),
+        allow_movement_keys=True,
     ),
 
     # Milking cow
@@ -878,32 +834,51 @@ BINDINGS: tuple[BindingSpec, ...] = (
         field="milking_left", default_value="z",
         ui_section=UI_SECTION_MILKING_COW, ui_label="Left", linked_to="menu_left2",
         targets=(input_map_common_exact_names("MilkingCowLTDownOnce", "MilkingCowLTRelease"),),
+        allow_movement_keys=True,
     ),
     _input_action_binding(
         field="milking_right", default_value="c",
         ui_section=UI_SECTION_MILKING_COW, ui_label="Right", linked_to="menu_right2",
         targets=(input_map_common_exact_names("MilkingCowRTDownOnce", "MilkingCowRTRelease"),),
-    ),
-    _input_action_binding(
-        field="milking_end", default_value="escape",
-        ui_section=UI_SECTION_MILKING_COW, ui_label="Cancel / close", linked_to="",
-        targets=(input_map_common_exact_names("MilkingCowEndButton"),),
+        allow_movement_keys=True,
     ),
 
     # Pinball
     _input_action_binding(
         field="pinball_left", default_value="z",
-        ui_section=UI_SECTION_PINBALL, ui_label="Left flipper", linked_to="menu_left2",
+        ui_section=UI_SECTION_PINBALL, ui_label="Left flipper — Key 1", linked_to="menu_left2",
         targets=(
             input_map_common_exact_names("GimmickInput_PinballLeftDownOnce", "GimmickInput_PinballLeftRelease"),
         ),
+        allow_movement_keys=True,
+        alternative_group="Left flipper",
+    ),
+    _input_action_binding(
+        field="pinball_left_key2", default_value="mouseL",
+        ui_section=UI_SECTION_PINBALL, ui_label="Left flipper — Key 2", linked_to="",
+        targets=(input_map_common_exact_names(
+            "GimmickInput_PinballLeftDownOnce", "GimmickInput_PinballLeftRelease",
+        ),),
+        allow_movement_keys=True,
+        alternative_group="Left flipper",
     ),
     _input_action_binding(
         field="pinball_right", default_value="/",
-        ui_section=UI_SECTION_PINBALL, ui_label="Right flipper", linked_to="",
+        ui_section=UI_SECTION_PINBALL, ui_label="Right flipper — Key 1", linked_to="",
         targets=(
             input_map_common_exact_names("GimmickInput_PinballRightDownOnce", "GimmickInput_PinballRightRelease"),
         ),
+        allow_movement_keys=True,
+        alternative_group="Right flipper",
+    ),
+    _input_action_binding(
+        field="pinball_right_key2", default_value="mouseR",
+        ui_section=UI_SECTION_PINBALL, ui_label="Right flipper — Key 2", linked_to="",
+        targets=(input_map_common_exact_names(
+            "GimmickInput_PinballRightDownOnce", "GimmickInput_PinballRightRelease",
+        ),),
+        allow_movement_keys=True,
+        alternative_group="Right flipper",
     ),
     _input_action_binding(
         field="pinball_launch", default_value="space",
@@ -911,87 +886,51 @@ BINDINGS: tuple[BindingSpec, ...] = (
         targets=(
             input_map_common_exact_names("GimmickInput_PinballLauchDownOnce", "GimmickInput_PinballLauchRelease"),
         ),
+        allow_movement_keys=True,
     ),
     _input_action_binding(
-        field="pinball_shake", default_value="x",
-        ui_section=UI_SECTION_PINBALL, ui_label="Shake", linked_to="",
+        field="claw_shake", default_value="x",
+        ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Shake", linked_to="",
         targets=(input_map_common_exact_names("GimmickInput_PinballShakeDownOnce"),),
+        allow_movement_keys=True,
     ),
 
     # Card minigames
     _input_action_binding(
-        field="card_combination", default_value="z",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Combination", linked_to="menu_left2",
-        targets=(input_map_common_exact_names("CardCombinationPress2"),),
-    ),
-    _input_action_binding(
-        field="card_combination_next", default_value="x",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Second combination", linked_to="",
-        targets=(input_map_common_exact_names("CardCombinationPress3"),),
-    ),
-    _input_action_binding(
-        field="card_leaderboard", default_value="x",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Leaderboard", linked_to="",
-        targets=(input_map_common_exact_names("MiniGameOpenLeaderboard"),),
-    ),
-    _input_action_binding(
-        field="card_a", default_value="e",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Card action 1", linked_to="slot2",
-        targets=(
-            input_map_common_exact_names("CardMiniGameButtonA", "CardMiniGameButtonAPress",
-                                                     "CardMiniGameButtonA2"),
-        ),
-    ),
-    _input_action_binding(
-        field="card_x", default_value="t",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Card action 2", linked_to="slot5",
-        targets=(input_map_common_exact_names("CardMiniGameButtonX", "CardMiniGamePressLSRS"),),
-    ),
-    _input_action_binding(
-        field="card_y", default_value="space",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Card action 3", linked_to="",
-        targets=(input_map_common_exact_names("CardMiniGameButtonY", "CardMiniGameButtonYPress"),),
-    ),
-    _input_action_binding(
-        field="card_y2", default_value="q",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Card action 3 - alternative", linked_to="slot1",
-        targets=(input_map_common_exact_names("CardMiniGameButtonY2"),),
-    ),
-    _input_action_binding(
-        field="card_left", default_value="q",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Card action 4", linked_to="menu_left",
+        field="card_view_hand", default_value="q",
+        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="View hand", linked_to="",
         targets=(input_map_common_exact_names("CardMiniGamePressLB"),),
+        allow_movement_keys=True,
     ),
     _input_action_binding(
-        field="card_b", default_value="escape",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Cancel / close", linked_to="",
+        field="card_check", default_value="w",
+        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Check", linked_to="",
+        targets=(input_map_common_exact_names("CardMiniGameButtonRB"),),
+        allow_movement_keys=True,
+    ),
+    _input_action_binding(
+        field="card_all_in", default_value="d",
+        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="All-in", linked_to="",
+        targets=(input_map_common_exact_names("CardMiniGameButtonRT"),),
+        allow_movement_keys=True,
+    ),
+    _input_action_binding(
+        field="card_half_raise", default_value="t",
+        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Half-raise", linked_to="",
+        targets=(input_map_common_exact_names("CardMiniGameButtonX", "CardMiniGamePressLSRS"),),
+        allow_movement_keys=True,
+    ),
+    _input_action_binding(
+        field="card_raise", default_value="space",
+        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Raise", linked_to="",
+        targets=(input_map_common_exact_names("CardMiniGameButtonY", "CardMiniGameButtonYPress"),),
+        allow_movement_keys=True,
+    ),
+    _input_action_binding(
+        field="card_fold", default_value="escape",
+        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Fold", linked_to="",
         targets=(input_map_common_exact_names("CardMiniGameButtonB", "CardMiniGameButtonB2"),),
-    ),
-
-    # Minigame combinations
-    _input_action_binding(
-        field="minigame_combination1", default_value="z",
-        ui_section=UI_SECTION_MINIGAME_COMBINATIONS,
-        ui_label="First combination",
-        linked_to="menu_left2",
-        targets=(input_map_common_exact_names("MiniGameCombinationPress1"),),
-    ),
-    _input_action_binding(
-        field="minigame_combination2", default_value="x",
-        ui_section=UI_SECTION_MINIGAME_COMBINATIONS, ui_label="Second combination", linked_to="",
-        targets=(input_map_common_exact_names("MiniGameCombinationPress2"),),
-    ),
-    _input_action_binding(
-        field="minigame_combination_a", default_value="e",
-        ui_section=UI_SECTION_MINIGAME_COMBINATIONS, ui_label="Action 1", linked_to="slot2",
-        targets=(
-            input_map_common_exact_names("MiniGameWithActionButtonAPress", "MiniGameWithActionButtonA"),
-        ),
-    ),
-    _input_action_binding(
-        field="minigame_combination_b", default_value="escape",
-        ui_section=UI_SECTION_MINIGAME_COMBINATIONS, ui_label="End", linked_to="",
-        targets=(input_map_common_exact_names("MiniGameWithActionButtonB"),),
+        allow_movement_keys=True,
     ),
 
     # Claw machine
@@ -999,33 +938,36 @@ BINDINGS: tuple[BindingSpec, ...] = (
         field="claw_a", default_value="1",
         ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 1", linked_to="",
         targets=(input_map_common_exact_names("ClawMachineMiniGameButtonA"),),
+        allow_movement_keys=True,
     ),
     _input_action_binding(
         field="claw_x", default_value="2",
         ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 2", linked_to="",
         targets=(input_map_common_exact_names("ClawMachineMiniGameButtonX"),),
+        allow_movement_keys=True,
     ),
     _input_action_binding(
         field="claw_y", default_value="3",
         ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 3", linked_to="",
         targets=(input_map_common_exact_names("ClawMachineMiniGameButtonY"),),
+        allow_movement_keys=True,
     ),
 
     # Arm wrestling
     _input_action_binding(
         field="arm_wrestling_strength", default_value="e",
-        ui_section=UI_SECTION_ARM_WRESTLING, ui_label="Increase strength", linked_to="slot2",
-        targets=(input_map_common_exact_names("ArmWrestlingIncreaseStrength"),),
-    ),
-    _input_action_binding(
-        field="arm_wrestling_skill", default_value="t",
-        ui_section=UI_SECTION_ARM_WRESTLING, ui_label="Skill", linked_to="slot5",
-        targets=(input_map_common_exact_names("ArmWrestlingSkill"),),
+        ui_section=UI_SECTION_ARM_WRESTLING, ui_label="Increase strength", linked_to="",
+        targets=(
+            input_map_exact_names("Key_MiniGame_X", "Key_MiniGame_Press_X", "Key_MiniGame_Release_X"),
+            input_map_common_exact_names("ArmWrestlingIncreaseStrength"),
+        ),
+        allow_movement_keys=True,
     ),
     _input_action_binding(
         field="arm_wrestling_qte", default_value="r",
-        ui_section=UI_SECTION_ARM_WRESTLING, ui_label="Quick-time action", linked_to="slot3",
+        ui_section=UI_SECTION_ARM_WRESTLING, ui_label="Quick-time action", linked_to="",
         targets=(input_map_common_exact_names("ArmWrestling_QTEPadADown"),),
+        allow_movement_keys=True,
     ),
 
     # Fishing
@@ -1033,11 +975,7 @@ BINDINGS: tuple[BindingSpec, ...] = (
         field="fishing_reel", default_value="space",
         ui_section=UI_SECTION_FISHING, ui_label="Reel", linked_to="",
         targets=(input_map_common_exact_names("FishingReelPress"),),
-    ),
-    _input_action_binding(
-        field="fishing_end", default_value="escape",
-        ui_section=UI_SECTION_FISHING, ui_label="Cancel / close", linked_to="",
-        targets=(input_map_common_exact_names("FishingEndButton"),),
+        allow_movement_keys=True,
     ),
 )
 

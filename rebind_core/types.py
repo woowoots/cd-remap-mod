@@ -54,6 +54,7 @@ class BindingSpec:
     extra_allowed_keys: tuple[str, ...] = ()
     disjoint_from_key_groups: tuple[str, ...] = ()
     linked_to: str = ""
+    alternative_group: str = ""
     default_value: str = dc_field(default="", kw_only=True)
 
     def __post_init__(self) -> None:

@@ -4,7 +4,7 @@ import sys
 from collections import defaultdict
 from typing import Any
 
-from PySide6.QtCore import QIODevice, QSaveFile
+from PySide6.QtCore import QIODevice, QSaveFile, QSettings, QStandardPaths
 
 from rebind_core.engine import generate_rebind_outputs
 from rebind_core.rule_catalog import (
@@ -25,7 +25,6 @@ from rebind_core.rule_catalog import (
     UI_SECTION_MENU_NAVIGATION,
     UI_SECTION_MENU_NAVIGATION_2,
     UI_SECTION_MILKING_COW,
-    UI_SECTION_MINIGAME_COMBINATIONS,
     UI_SECTION_MOVEMENT_KEYS,
     UI_SECTION_PINBALL,
     UI_SECTION_ROCK_PAPER_SCISSORS,
@@ -39,7 +38,7 @@ from rebind_core.validation import validate_values
 OUTPUT_DIR_SEGMENTS = ("Movement_keys_rebind", "files", "0012", "ui")
 
 
-LAYOUT_VERSION = 1
+LAYOUT_VERSION = 2
 
 
 FALLBACK_AVAILABLE_KEYS = ["a", "d", "s", "w"]
@@ -51,36 +50,62 @@ REMOVED_GIMMICK_FIELDS = frozenset({
     "gimmick_a", "gimmick_b", "gimmick_x", "gimmick_y",
     "gimmick_left", "gimmick_right", "gimmick_aim", "gimmick_camera",
 })
-REMOVED_BINDING_FIELDS = REMOVED_GIMMICK_FIELDS | {"housing_fill_path", "interaction_rt"}
+REMOVED_BINDING_FIELDS = REMOVED_GIMMICK_FIELDS | {
+    "housing_fill_path", "interaction_rt", "fishing_end", "milking_end",
+}
 REMOVED_GIMMICK_SECTION = "Gimmicks / interactive mechanics"
 
-UI_SECTION_CLAW_PINBALL = "Claw machine / Pinball"
-CLAW_PINBALL_UI_SUBGROUPS = {
-    "Pinball": ("pinball_left", "pinball_right"),
-    "Common": ("pinball_launch", "pinball_shake"),
-    "Claw machine": ("claw_a", "claw_x", "claw_y"),
+UI_SECTION_MINIGAMES = "Minigames"
+MINIGAME_UI_SUBGROUPS = {
+    "General": (
+        "minigame_start", "minigame_instructions", "minigame_leaderboard", "minigame_cancel",
+    ),
+    "Cards": (
+        "card_view_hand", "card_check", "card_all_in", "card_half_raise",
+        "card_raise", "card_call", "card_fold",
+    ),
+    "Pinball / Claw machine - shared": ("pinball_launch",),
+    "Pinball": ("pinball_left", "pinball_left_key2", "pinball_right", "pinball_right_key2"),
+    "Claw machine": ("claw_shake", "claw_a", "claw_x", "claw_y"),
+    "Arm wrestling": ("arm_wrestling_strength", "arm_wrestling_qte"),
+    "Rock paper scissors": ("rock_paper_start_rock", "rock_paper_paper", "rock_paper_scissors"),
+    "Fishing": ("fishing_reel",),
+    "Milking cow": ("milking_left", "milking_right"),
+}
+UI_BINDING_REFERENCES = {
+    UI_SECTION_ROCK_PAPER_SCISSORS: (
+        ("rock_paper_start_rock", "Start / Rock (Menu 2)", "slot2"),
+        ("rock_paper_paper", "Paper (Menu 4)", "slot4"),
+        ("rock_paper_scissors", "Scissors (equipment details key)", "ui_details"),
+    ),
+    UI_SECTION_CARD_MINIGAMES: (
+        ("card_call", "Call (shared Start / Bet)", "minigame_start"),
+    ),
 }
 
 
 UI_SECTION_DESCRIPTIONS = {
-    UI_SECTION_MOVEMENT_KEYS: "Keep these four keys unique and separate from other groups.",
+    UI_SECTION_MOVEMENT_KEYS: "Keep these four keys unique and separate from other groups, except editable minigame actions.",
     UI_SECTION_MENU_NAVIGATION: "Left and right must be different. These may overlap menu actions.",
     UI_SECTION_MENU_NAVIGATION_2: "Keep these unique and separate from the other key groups.",
-    UI_SECTION_MENU_ACTION_KEYS: "Each slot must be unique. Actions may overlap menu navigation.",
+    UI_SECTION_MENU_ACTION_KEYS: "Each numbered slot must be unique. Equipment details is shared with other UI screens.",
     UI_SECTION_AXIOM_FORCE: "Set the hold duration in seconds. Use 0 to disable the hold.",
     UI_SECTION_ENTER_GAME: "Keyboard key used to continue from title and start-game prompts.",
-    UI_SECTION_CURSOR: "Key 1 is a simultaneous combo; Key 2 is an alternative single key. Generic 'shift' is supported for the combo.",
+    UI_SECTION_CURSOR: "Key 1 is a simultaneous combo; Key 2 is an alternative single key. Leave either alternative blank to use only the other. Generic 'shift' is supported for the combo.",
     UI_SECTION_HOUSING: "Housing actions and controls.",
     UI_SECTION_TRADE: "Transfer items and choose the transfer modifier. Generic 'shift' is supported.",
     UI_SECTION_BARBER: "Barber and DyeView keyboard controls. Mouse and wheel controls remain unchanged.",
-    UI_SECTION_GENERAL_MINIGAMES: "Numbered actions may have different effects in each minigame.",
+    UI_SECTION_CARD_MINIGAMES: "Call follows General Start / Bet.",
+    UI_SECTION_ROCK_PAPER_SCISSORS: "Read-only shared controls. Change Menu 2, Menu 4 or Equipment details in Menu action keys.",
+    UI_SECTION_MINIGAMES: "Editable minigame controls can use movement keys.",
 }
 
 
 UI_MINIGAME_SECTIONS = (
     UI_SECTION_GENERAL_MINIGAMES,
     UI_SECTION_CARD_MINIGAMES,
-    UI_SECTION_CLAW_PINBALL,
+    UI_SECTION_PINBALL,
+    UI_SECTION_CLAW_MACHINE,
     UI_SECTION_ARM_WRESTLING,
     UI_SECTION_ROCK_PAPER_SCISSORS,
     UI_SECTION_FISHING,
@@ -88,7 +113,7 @@ UI_MINIGAME_SECTIONS = (
 )
 
 UI_CONTEXT_SECTIONS = (
-    UI_SECTION_BARBER, UI_SECTION_HOUSING, UI_SECTION_TRADE, *UI_MINIGAME_SECTIONS,
+    UI_SECTION_HOUSING, UI_SECTION_TRADE, UI_SECTION_BARBER, UI_SECTION_MINIGAMES,
 )
 
 
@@ -111,8 +136,40 @@ def _base_dir() -> str:
 
 
 class RebindService:
-    def __init__(self, base_dir: str | None = None) -> None:
+    def __init__(self, base_dir: str | None = None, *, settings_dir: str | None = None) -> None:
         self.base_dir = base_dir or _base_dir()
+        self.settings_dir = (
+            settings_dir if settings_dir is not None
+            else QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
+        )
+        if not self.settings_dir:
+            raise OSError("The application settings directory could not be located.")
+        self.session_path = os.path.join(self.settings_dir, "last-session.json")
+
+    def load_session_preferences(self) -> tuple[bool, str]:
+        settings = QSettings(
+            os.path.join(self.settings_dir, "settings.ini"), QSettings.Format.IniFormat
+        )
+        enabled = settings.value("remember_layout", False)
+        path = settings.value("last_layout_path", "")
+        if settings.status() != QSettings.Status.NoError:
+            raise OSError(f"Could not read application settings: {settings.status().name}.")
+        if isinstance(enabled, str) and enabled.lower() in ("true", "false"):
+            enabled = enabled.lower() == "true"
+        if type(enabled) is not bool or not isinstance(path, str):
+            raise ValueError("The application settings contain invalid session preferences.")
+        return enabled, path
+
+    def save_session_preferences(self, enabled: bool, path: str) -> None:
+        os.makedirs(self.settings_dir, exist_ok=True)
+        settings = QSettings(
+            os.path.join(self.settings_dir, "settings.ini"), QSettings.Format.IniFormat
+        )
+        settings.setValue("remember_layout", enabled)
+        settings.setValue("last_layout_path", path)
+        settings.sync()
+        if settings.status() != QSettings.Status.NoError:
+            raise OSError(f"Could not save application settings: {settings.status().name}.")
 
     def _available_key_state(self, source: str) -> dict[str, Any]:
         if source and os.path.isfile(source):
@@ -148,22 +205,19 @@ class RebindService:
             field: title for title, fields in HOUSING_UI_SUBGROUPS.items() for field in fields
         }
         housing_order = {field: index for index, field in enumerate(housing_groups)}
-        claw_pinball_groups = {
-            field: title for title, fields in CLAW_PINBALL_UI_SUBGROUPS.items() for field in fields
+        minigame_groups = {
+            field: title for title, fields in MINIGAME_UI_SUBGROUPS.items() for field in fields
         }
-        claw_pinball_order = {field: index for index, field in enumerate(claw_pinball_groups)}
+        minigame_order = {field: index for index, field in enumerate(minigame_groups)}
         for spec in BINDINGS:
             display_section = (
-                UI_SECTION_GENERAL_MINIGAMES if spec.ui_section == UI_SECTION_MINIGAME_COMBINATIONS
-                else UI_SECTION_CLAW_PINBALL
-                if spec.ui_section in (UI_SECTION_CLAW_MACHINE, UI_SECTION_PINBALL)
+                UI_SECTION_MINIGAMES
+                if spec.ui_section in UI_MINIGAME_SECTIONS
                 else spec.ui_section
             )
             group = (
                 housing_groups[spec.field] if spec.ui_section == UI_SECTION_HOUSING
-                else "Combination actions" if spec.ui_section == UI_SECTION_MINIGAME_COMBINATIONS
-                else claw_pinball_groups[spec.field]
-                if spec.ui_section in (UI_SECTION_CLAW_MACHINE, UI_SECTION_PINBALL)
+                else minigame_groups[spec.field] if spec.ui_section in UI_MINIGAME_SECTIONS
                 else ""
             )
             grouped_specs[display_section].append(
@@ -175,14 +229,36 @@ class RebindService:
                     "linked_to": spec.linked_to,
                     "link_section": spec.ui_section,
                     "group": group,
+                    "group_description": (
+                        UI_SECTION_DESCRIPTIONS.get(spec.ui_section, "")
+                        if spec.ui_section in UI_MINIGAME_SECTIONS else ""
+                    ),
+                    "reference_to": "",
+                    "alternative_group": spec.alternative_group,
                 }
             )
+
+        for title, references in UI_BINDING_REFERENCES.items():
+            for field, label, source in references:
+                reference = {
+                    "field": field,
+                    "label": label,
+                    "default": DEFAULTS[source],
+                    "validation": ValidationType.ALLOWED_KEY.value,
+                    "linked_to": "",
+                    "link_section": "",
+                    "group": minigame_groups[field],
+                    "group_description": UI_SECTION_DESCRIPTIONS.get(title, ""),
+                    "reference_to": source,
+                    "alternative_group": "",
+                }
+                grouped_specs[UI_SECTION_MINIGAMES].append(reference)
 
         grouped_specs[UI_SECTION_HOUSING].sort(
             key=lambda field: housing_order[field["field"]]
         )
-        grouped_specs[UI_SECTION_CLAW_PINBALL].sort(
-            key=lambda field: claw_pinball_order[field["field"]]
+        grouped_specs[UI_SECTION_MINIGAMES].sort(
+            key=lambda field: minigame_order[field["field"]]
         )
         section_order = [title for title in UI_SECTION_ORDER if title in grouped_specs]
         section_order.extend(

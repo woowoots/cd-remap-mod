@@ -111,6 +111,8 @@ def transform_input_block(
         for rule in direct_rules:
             if _selector_matches_tag(rule.selector, tag_name, tag):
                 value = config.key_values[rule.field]
+                if rule.alternative_group and not value.strip():
+                    return ""
                 if rule.selector.token_values:
                     original = _attr_value(tag, rule.selector.attribute)
                     current = _attr_value(current_tag, rule.selector.attribute)

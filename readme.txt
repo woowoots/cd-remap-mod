@@ -1,73 +1,78 @@
 Crimson Desert Key Rebind Tool
 ==============================
 
-What this does
---------------
-This tool reads the original (vanilla) inputmap.xml and inputmap_common.xml files from Crimson Desert, lets you pick new movement and menu keys through a simple GUI, and writes the modified files into the Movement_keys_rebind mod folder.
+Customize movement, menu, housing, barber, trader and minigame keys.
+The tool creates a mod without changing your original game files.
 
-How to use
-----------
-1. Make sure the vanilla source files are in the "vanilla_sources_files" folder next to this executable:
-      vanilla_sources_files/inputmap.xml
-      vanilla_sources_files/inputmap_common.xml
+Getting started
+---------------
+1. Keep the original game input files in the "vanilla_sources_files" folder
+   beside the application:
+     vanilla_sources_files/inputmap.xml
+     vanilla_sources_files/inputmap_common.xml
+   You can also select them using Browse in the application.
 
-2. Run the executable:
-      Windows : double-click CrimsonKeyRebind.exe
-      Linux   : double-click CrimsonKeyRebind or run it from a terminal
+2. Open CrimsonKeyRebind.exe on Windows, or CrimsonKeyRebind on Linux.
 
-3. Fill in the keys you want to use (for example Up = w, Left = a, etc.).
-      Menu navigation keys (left/right) and menu slot keys are allowed to overlap by design.
-      Movement keys must be unique and separate from the other bindings.
-      Barber, housing, trade and minigame categories can be expanded or collapsed.
-      Use "Expand all" or "Collapse all" beside MINIGAMES to toggle only
-      the       minigame sections. Barber, Trader and Housing remain independently controlled.
-      The General minigames dot also brings these group controls into view.
-      Hover over the centered dots on the right to see section names, and
-      click a dot to jump to that section. Menu controls share one dot.
-      Dividers separate general controls, barber/housing/trader, and minigames.
-      The ladder stays independent of the main scroll.
-      Housing controls are grouped by purpose, with related actions together.
-      Claw machine and pinball share a section: Launch and Shake are common
-      controls, while the three numbered claw-machine keys select bet amounts.
-      Combination actions are under General minigames and have their own
-      menu-link setting.
-      Undo and redo each use a two-key combination. Paint fill
-      mode and brush size share one binding.
-      "Keep menu keys linked" is enabled by default where available: linked
-      fields follow the menu keys and are disabled. Uncheck it to edit them
-      independently. Movement controls continue to follow the movement keys.
-      Barber includes DyeView keyboard controls; mouse and wheel controls are
-      unchanged. Focused customization and rollback remain independent.
-      Entered keys must be in the usable key list shown by the app.
-      Use "Save layout" to save all bindings and category link settings to a
-      JSON file, and "Load layout" to restore them later. Source file paths
-      are not included. New bindings in a later version use their defaults
-      or follow their linked menu keys. Removed settings in older
-      layouts are ignored and reported when loading.
+3. Click a key field and type your preferred key. Expand categories to see
+   their controls. Open "Usable keys" to check accepted key names.
 
-4. Click "Generate files". A confirmation pop-up appears when generation succeeds.
+4. Click "Generate mod files" and wait for the success confirmation.
 
-5. The tool will overwrite the files inside:
-      Movement_keys_rebind/files/0012/ui/inputmap.xml
-      Movement_keys_rebind/files/0012/ui/inputmap_common.xml
+5. Import the "Movement_keys_rebind" folder into your mod manager and enable it.
+   After changing your keys, generate again and update the mod in your manager.
 
-6. Import the "Movement_keys_rebind" folder into your mod manager and enable it.
-
-Notes
------
-- w a s d become rebindable
-- The vanilla source files are never modified.
-- Some minigame inputs use numbered action labels because their in-game
-  function is not named in the source files.
-- Housing mode defaults to X in the updated source files, instead of F.
-- Housing and minigame movement controls using W/A/S/D follow the movement
-  bindings; mouse motion and wheel inputs retain their original behavior.
-- Clicking "Generate files" again will overwrite the output files in Movement_keys_rebind.
-- Movement_keys_rebind is the folder you import into the mod manager.
-
-UI code structure
+Editing your keys
 -----------------
-- rebind_ui/app.py: main window, interactions, and startup.
-- rebind_ui/service.py: layout persistence and file generation.
-- rebind_ui/widgets.py: keyboard preview and confirmation dialog.
-- rebind_ui/styles.py: application stylesheet.
+- "Expand all" and "Collapse all" above Housing control Housing, Trader,
+  Barber and Minigames. Use the side navigation dots to jump between sections.
+- Minigames are grouped in one section with game-specific subheadings.
+- Movement keys must be unique and separate from other bindings, except
+  editable minigame actions, which may share movement keys.
+- Uncheck "Keep menu keys linked" to edit linked controls independently.
+- Key 1 / Key 2 rows are alternatives. Either may be blank, but at least one
+  must remain set. For Cursor Key 1, clear both combo fields to disable it.
+- Read-only controls follow the setting named beside them.
+- "Save layout" and "Load layout" let you keep and restore your settings.
+  Layouts from the previous minigame menu must be recreated.
+- "Reset defaults" restores the application's default bindings.
+
+Remembering your layout
+----------------------
+- Enable "Remember my layout between sessions" to restore your last session
+  at startup and save changes automatically. Find it on the right, below
+  Save/Load. This is off by default.
+- Clicking another row or leaving a field finishes the edit; Enter also
+  finishes it, while Escape cancels it. Automatic saving waits until no field
+  is being edited, then saves after a short delay. Closing commits the active
+  edit and saves any pending changes.
+- Automatic saving uses a separate snapshot, never overwriting named presets.
+  Keep using "Save layout" and "Load layout" to manage your presets.
+- Unfinished settings and optional blank keys are remembered too. Mod files
+  are generated only when you click "Generate mod files".
+- Disabling the option stops remembering changes without deleting saved files.
+- Settings are stored in your user application-settings folder, not beside the
+  executable. Hover over the checkbox to see the folder.
+- If restoration fails, the snapshot is preserved and automatic saving pauses.
+  Load a layout or reset defaults to resume. Save failures are shown explicitly.
+- If saving fails while closing, choose Cancel to keep editing or Discard to
+  close without saving the latest changes.
+
+Shared minigame controls
+-----------------------
+- Minigames > General: Start / Bet is shared by pinball, cards and arm wrestling.
+  It also performs Call in cards.
+- Instructions / card combinations is shared by claw, pinball and cards.
+- General > Cancel / Stop controls fishing and milking. Other minigame cancel
+  inputs have not been verified.
+- Pinball and claw share Launch; Shake applies only to claw.
+- Pinball flippers have Key 1 / Key 2 rows for their existing keyboard and
+  mouse alternatives. Both can be changed to any usable key or mouse button.
+- Rock paper scissors: Start / Rock follows Menu 2, Paper follows Menu 4,
+  and Scissors follows Equipment details in Menu action keys.
+  Changing that last key also changes equipment details and may affect other UI.
+
+Important
+---------
+- Generating again overwrites the mod files, not your original source files.
+- Housing mode defaults to X rather than F.

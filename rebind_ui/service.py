@@ -4,7 +4,7 @@ import sys
 from collections import defaultdict
 from typing import Any
 
-from PySide6.QtCore import QIODevice, QSaveFile, QSettings, QStandardPaths
+from PySide6.QtCore import QIODevice, QSaveFile, QSettings
 
 from rebind_core.engine import generate_rebind_outputs
 from rebind_core.rule_catalog import (
@@ -76,7 +76,7 @@ UI_BINDING_REFERENCES = {
     UI_SECTION_ROCK_PAPER_SCISSORS: (
         ("rock_paper_start_rock", "Start / Rock (Menu 2)", "slot2"),
         ("rock_paper_paper", "Paper (Menu 4)", "slot4"),
-        ("rock_paper_scissors", "Scissors (equipment details key)", "ui_details"),
+        ("rock_paper_scissors", "Scissors (Menu 7)", "ui_details"),
     ),
     UI_SECTION_CARD_MINIGAMES: (
         ("card_call", "Call (shared Start / Bet)", "minigame_start"),
@@ -88,7 +88,7 @@ UI_SECTION_DESCRIPTIONS = {
     UI_SECTION_MOVEMENT_KEYS: "Keep these four keys unique and separate from other groups, except editable minigame actions.",
     UI_SECTION_MENU_NAVIGATION: "Left and right must be different. These may overlap menu actions.",
     UI_SECTION_MENU_NAVIGATION_2: "Keep these unique and separate from the other key groups.",
-    UI_SECTION_MENU_ACTION_KEYS: "Each numbered slot must be unique. Equipment details is shared with other UI screens.",
+    UI_SECTION_MENU_ACTION_KEYS: "Menus 1-7 must be unique. Menu 7 remaps other U-bound UI actions.",
     UI_SECTION_AXIOM_FORCE: "Set the hold duration in seconds. Use 0 to disable the hold.",
     UI_SECTION_ENTER_GAME: "Keyboard key used to continue from title and start-game prompts.",
     UI_SECTION_CURSOR: "Key 1 is a simultaneous combo; Key 2 is an alternative single key. Leave either alternative blank to use only the other. Generic 'shift' is supported for the combo.",
@@ -96,8 +96,8 @@ UI_SECTION_DESCRIPTIONS = {
     UI_SECTION_TRADE: "Transfer items and choose the transfer modifier. Generic 'shift' is supported.",
     UI_SECTION_BARBER: "Barber and DyeView keyboard controls. Mouse and wheel controls remain unchanged.",
     UI_SECTION_CARD_MINIGAMES: "Call follows General Start / Bet.",
-    UI_SECTION_ROCK_PAPER_SCISSORS: "Read-only shared controls. Change Menu 2, Menu 4 or Equipment details in Menu action keys.",
-    UI_SECTION_MINIGAMES: "Editable minigame controls can use movement keys.",
+    UI_SECTION_ROCK_PAPER_SCISSORS: "Read-only shared controls. Change Menu 2, Menu 4 or Menu 7 in Menu action keys.",
+    UI_SECTION_MINIGAMES: "Editable minigame controls can use movement keys. Pinball / Claw Launch must differ from their other controls.",
 }
 
 
@@ -138,10 +138,7 @@ def _base_dir() -> str:
 class RebindService:
     def __init__(self, base_dir: str | None = None, *, settings_dir: str | None = None) -> None:
         self.base_dir = base_dir or _base_dir()
-        self.settings_dir = (
-            settings_dir if settings_dir is not None
-            else QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
-        )
+        self.settings_dir = settings_dir if settings_dir is not None else self.base_dir
         if not self.settings_dir:
             raise OSError("The application settings directory could not be located.")
         self.session_path = os.path.join(self.settings_dir, "last-session.json")

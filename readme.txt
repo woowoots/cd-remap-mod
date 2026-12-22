@@ -51,8 +51,9 @@ Remembering your layout
 - Unfinished settings and optional blank keys are remembered too. Mod files
   are generated only when you click "Generate mod files".
 - Disabling the option stops remembering changes without deleting saved files.
-- Settings are stored in your user application-settings folder, not beside the
-  executable. Hover over the checkbox to see the folder.
+- Settings and the automatic snapshot are stored beside the executable.
+  Layout dialogs start there by default, but you can choose another location.
+  Existing settings in the old application-settings folder are not moved.
 - If restoration fails, the snapshot is preserved and automatic saving pauses.
   Load a layout or reset defaults to resume. Save failures are shown explicitly.
 - If saving fails while closing, choose Cancel to keep editing or Discard to
@@ -66,11 +67,15 @@ Shared minigame controls
 - General > Cancel / Stop controls fishing and milking. Other minigame cancel
   inputs have not been verified.
 - Pinball and claw share Launch; Shake applies only to claw.
+- Launch must use a different key from the other pinball and claw controls.
 - Pinball flippers have Key 1 / Key 2 rows for their existing keyboard and
   mouse alternatives. Both can be changed to any usable key or mouse button.
 - Rock paper scissors: Start / Rock follows Menu 2, Paper follows Menu 4,
-  and Scissors follows Equipment details in Menu action keys.
-  Changing that last key also changes equipment details and may affect other UI.
+  and Scissors follows Menu 7 in Menu action keys. Menu 7 remaps other
+  originally U-bound UI actions; separate housing and barber settings override it.
+- Menu action keys > Details / guide separately changes equipment status details,
+  skill details, the ship crew list and the management guide. These mappings
+  have not all been verified in game.
 
 Important
 ---------

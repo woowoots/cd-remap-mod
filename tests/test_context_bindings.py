@@ -159,6 +159,27 @@ class ContextBindingTests(unittest.TestCase):
         self.assertFalse(valid)
         self.assertIn("movement", message)
 
+    def test_shared_launch_must_differ_from_pinball_and_claw_controls(self) -> None:
+        keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
+        for field in (
+            "pinball_left", "pinball_left_key2", "pinball_right", "pinball_right_key2",
+            "claw_shake", "claw_a", "claw_x", "claw_y",
+        ):
+            with self.subTest(field=field):
+                values = DEFAULTS.copy()
+                values["pinball_launch"] = values[field]
+                valid, message = validate_values(values, keys)
+                self.assertFalse(valid)
+                self.assertIn("Launch", message)
+                self.assertIn(values[field], message)
+        values = DEFAULTS.copy()
+        values.update({
+            "pinball_left": "", "pinball_right": "", "pinball_launch": "z",
+            "claw_shake": "mouseL",
+        })
+        valid, message = validate_values(values, keys)
+        self.assertTrue(valid, message)
+
     def test_alternatives_allow_one_blank_but_require_a_complete_binding(self) -> None:
         keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
         for first, second, group in (
@@ -265,6 +286,7 @@ class ContextBindingTests(unittest.TestCase):
         values = DEFAULTS.copy()
         values["up"] = "i"
         values.update({field: "i" for field in fields})
+        values["pinball_launch"] = "b"
         valid, message = validate_values(values, keys)
         self.assertTrue(valid, message)
         inputmap, common = generate_rebind_outputs(
@@ -282,7 +304,7 @@ class ContextBindingTests(unittest.TestCase):
                 for name in target.exact_input_names:
                     with self.subTest(field=spec.field, input=name):
                         result = input_block(text, name)
-                        self.assertIn('Key="i"', result)
+                        self.assertIn(f'Key="{values[spec.field]}"', result)
                         self.assertEqual(
                             [tag.group(0) for tag in TAG_RE.finditer(result)
                              if tag.group(1) == "GamePad"],
@@ -443,11 +465,85 @@ class ContextBindingTests(unittest.TestCase):
         self.assertEqual(input_block(common, "InteractionAB"), input_block(source, "InteractionAB"))
         self.assertIn('Key="i"', input_block(inputmap, "MoveUp"))
         self.assertIn('Key="p"', input_block(inputmap, "MoveRight"))
-        self.assertEqual(input_block(common, "UiCommonX"), input_block(source, "UiCommonX"))
-        self.assertEqual(input_block(common, "InteractionDpadLeft"), input_block(source, "InteractionDpadLeft"))
+        for name in ("UiCommonX", "InteractionDpadLeft"):
+            self.assertEqual(
+                input_block(common, name),
+                input_block(source, name).replace('Key="u"', 'Key="5"'),
+            )
         self.assertEqual(input_block(common, "CardCombinationPress3"), input_block(source, "CardCombinationPress3"))
         for name in ("MiniGameInput_BRelease", "MiniGameWithActionButtonB", "RockPaperSciBPress"):
             self.assertEqual(input_block(common, name), input_block(source, name))
+
+    def test_details_guide_scissors_and_instructions_are_independent(self) -> None:
+        values = DEFAULTS.copy()
+        values.update({
+            "ui_details": "z", "menu_left2": "n", "barber_focus": "f3",
+            "details_guide": "f2", "minigame_instructions": "5",
+        })
+        keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
+        valid, message = validate_values(values, keys)
+        self.assertTrue(valid, message)
+        inputmap, common = generate_rebind_outputs(
+            str(SOURCES / "inputmap.xml"), str(SOURCES / "inputmap_common.xml"), values
+        )
+        source = (SOURCES / "inputmap_common.xml").read_text(encoding="utf-8")
+        for name, original, replacement in (
+            ("UiCommonX2", "u", "z"),
+            ("StatusDetailOpen", "5", "f2"),
+            ("SkillDetailOpen3", "5", "f2"),
+            ("ShowShipCrewList", "5", "f2"),
+            ("ManagementGuide", "5", "f2"),
+            ("CardCombinationPress2", "z", "5"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    input_block(common, name),
+                    input_block(source, name).replace(f'Key="{original}"', f'Key="{replacement}"'),
+                )
+        for name in ("HudSelectDownOnce", "HudFollowLearn", "SkillDetailOpen", "SkillDetailOpen2"):
+            self.assertEqual(input_block(common, name), input_block(source, name))
+        original_inputmap = (SOURCES / "inputmap.xml").read_text(encoding="utf-8")
+        self.assertEqual(input_block(inputmap, "Key_5"), input_block(original_inputmap, "Key_5"))
+
+    def test_menu_7_remaps_original_u_inputs_and_preserves_context_overrides(self) -> None:
+        values = DEFAULTS.copy()
+        values.update({
+            "slot1": "u", "ui_details": "f2",
+            "housing_register": "f3", "barber_guide_left": "f4",
+        })
+        keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
+        valid, message = validate_values(values, keys)
+        self.assertTrue(valid, message)
+        _, common = generate_rebind_outputs(
+            str(SOURCES / "inputmap.xml"), str(SOURCES / "inputmap_common.xml"), values
+        )
+        source = (SOURCES / "inputmap_common.xml").read_text(encoding="utf-8")
+        overrides = {"HousingRegisterObject": "f3", "DyeViewSelectKeyGuideDpadLeft": "f4"}
+        matched_names = set()
+        for match in INPUT_BLOCK_RE.finditer(source):
+            name_match = NAME_ATTR_RE.search(match.group(1))
+            if not name_match or 'Key="u"' not in match.group(2):
+                continue
+            name = name_match.group(1)
+            matched_names.add(name)
+            with self.subTest(name=name):
+                self.assertEqual(
+                    input_block(common, name),
+                    input_block(source, name).replace('Key="u"', f'Key="{overrides.get(name, "f2")}"'),
+                )
+        self.assertTrue({"UiCommonX2", "AutoEquipment", "DiscardItem", *overrides} <= matched_names)
+        text = ('<Input Name="Example"><KeyboardMouse Key="q"/>'
+                '<KeyboardMouse Key="u"/><GamePad Key="u"/></Input>')
+        self.assertEqual(
+            process_text(text, RebindConfig(values), SourceFile.INPUTMAP_COMMON),
+            '<Input Name="Example"><KeyboardMouse Key="u"/>'
+            '<KeyboardMouse Key="f2"/><GamePad Key="u"/></Input>',
+        )
+
+        values["slot1"] = "f2"
+        valid, message = validate_values(values, keys)
+        self.assertFalse(valid)
+        self.assertIn("ui_details", message)
 
     def test_card_check_and_all_in_can_retain_original_movement_keys(self) -> None:
         values = DEFAULTS.copy()
@@ -469,7 +565,7 @@ class ContextBindingUiTests(unittest.TestCase):
 
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
-        self.window = RebindWindow(RebindService(self.directory.name, settings_dir=self.directory.name))
+        self.window = RebindWindow(RebindService(self.directory.name))
         self.window.inputmap_path["input"].setText(str(SOURCES / "inputmap.xml"))
         self.window.inputmap_common_path["input"].setText(str(SOURCES / "inputmap_common.xml"))
 
@@ -482,7 +578,7 @@ class ContextBindingUiTests(unittest.TestCase):
         self.app.removeEventFilter(self.window)
         self.window.close()
         self.window.deleteLater()
-        self.window = RebindWindow(RebindService(self.directory.name, settings_dir=self.directory.name))
+        self.window = RebindWindow(RebindService(self.directory.name))
         self.window.inputmap_path["input"].setText(str(SOURCES / "inputmap.xml"))
         self.window.inputmap_common_path["input"].setText(str(SOURCES / "inputmap_common.xml"))
 
@@ -494,6 +590,39 @@ class ContextBindingUiTests(unittest.TestCase):
         self.assertEqual(self.window.entries["card_raise"].text(), DEFAULTS["card_raise"])
         self.assertFalse((Path(self.directory.name) / "settings.ini").exists())
         self.assertFalse(Path(self.window.service.session_path).exists())
+
+    def test_frozen_application_stores_session_next_to_executable(self) -> None:
+        executable = str(Path(self.directory.name) / "key-rebind.exe")
+        with patch("rebind_ui.service.sys.frozen", True, create=True), \
+                patch("rebind_ui.service.sys.executable", executable):
+            service = RebindService()
+        self.assertEqual(service.settings_dir, self.directory.name)
+        self.assertEqual(service.session_path, str(Path(self.directory.name) / "last-session.json"))
+        service.save_session_preferences(True, "")
+        service.save_layout(
+            service.session_path, self.window._layout_bindings(),
+            {section: check.isChecked() for section, check in self.window.link_checks.items()},
+        )
+        self.assertTrue((Path(self.directory.name) / "settings.ini").is_file())
+        self.assertTrue(Path(service.session_path).is_file())
+        self._reopen_window()
+        self.assertTrue(self.window.remember_layout_check.isChecked())
+        self.assertIn("Previous session restored", self.window.layout_status.text())
+
+    def test_layout_dialogs_start_in_application_directory_and_remember_selection(self) -> None:
+        with patch.object(QFileDialog, "getSaveFileName", return_value=("", "")) as dialog:
+            self.window._save_layout()
+        self.assertEqual(dialog.call_args.args[2], str(Path(self.directory.name) / "key-layout.json"))
+        with patch.object(QFileDialog, "getOpenFileName", return_value=("", "")) as dialog:
+            self.window._load_layout()
+        self.assertEqual(dialog.call_args.args[2], self.directory.name)
+
+        preset = str(Path(self.directory.name) / "custom.json")
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(preset, "")):
+            self.window._save_layout()
+        with patch.object(QFileDialog, "getOpenFileName", return_value=("", "")) as dialog:
+            self.window._load_layout()
+        self.assertEqual(dialog.call_args.args[2], preset)
 
     def test_remember_checkbox_is_right_aligned_and_scrollbar_is_thin(self) -> None:
         self.window.show()
@@ -1084,8 +1213,10 @@ class ContextBindingUiTests(unittest.TestCase):
         )
 
     def test_shared_references_are_read_only_and_follow_their_source(self) -> None:
-        equipment_label = self.window.entries["ui_details"].parentWidget().findChild(QLabel, "binding-name")
-        self.assertEqual(equipment_label.text(), "Equipment details")
+        menu_label = self.window.entries["ui_details"].parentWidget().findChild(QLabel, "binding-name")
+        self.assertEqual(menu_label.text(), "Menu 7")
+        details_label = self.window.entries["details_guide"].parentWidget().findChild(QLabel, "binding-name")
+        self.assertEqual(details_label.text(), "Details / guide")
         for field, source, value in (
             ("rock_paper_start_rock", "slot2", "j"),
             ("rock_paper_paper", "slot4", "l"),
@@ -1109,7 +1240,7 @@ class ContextBindingUiTests(unittest.TestCase):
     def test_verified_bindings_and_references_survive_layout_round_trip(self) -> None:
         path = Path(self.directory.name) / "layout.json"
         values = {
-            "minigame_start": "f9", "ui_details": "5", "slot2": "j", "slot4": "l",
+            "minigame_start": "f9", "ui_details": "5", "details_guide": "f2", "slot2": "j", "slot4": "l",
             "arm_wrestling_strength": "f4", "card_view_hand": "f11",
             "card_check": "9", "card_all_in": "tab", "card_half_raise": "f12",
             "card_raise": "2", "minigame_cancel": "f8",
@@ -1160,7 +1291,7 @@ class ContextBindingUiTests(unittest.TestCase):
             ["minigame_start", "minigame_instructions", "minigame_leaderboard", "minigame_cancel"],
         )
         self.assertEqual([field["label"] for field in groups["Rock paper scissors"]], [
-            "Start / Rock (Menu 2)", "Paper (Menu 4)", "Scissors (equipment details key)",
+            "Start / Rock (Menu 2)", "Paper (Menu 4)", "Scissors (Menu 7)",
         ])
         self.assertEqual([field["label"] for field in groups["Cards"]], [
             "View hand", "Check", "All-in", "Half-raise", "Raise", "Call (shared Start / Bet)", "Fold",
@@ -1202,7 +1333,8 @@ class ContextBindingUiTests(unittest.TestCase):
         intro = minigame_rows.layout().itemAt(0).widget()
         self.assertIsInstance(intro, QLabel)
         self.assertTrue(intro.isVisible())
-        self.assertEqual(intro.text(), "Editable minigame controls can use movement keys.")
+        self.assertIn("Editable minigame controls can use movement keys.", intro.text())
+        self.assertIn("Launch must differ", intro.text())
         for field, heading in (("pinball_left", "Pinball"), ("cursor_toggle", "Cursor")):
             with self.subTest(field=field):
                 row = self.window.entries[field].parentWidget()
@@ -1358,6 +1490,15 @@ class ContextBindingUiTests(unittest.TestCase):
         popup.assert_not_called()
         self.assertEqual(self.window.status_label.property("kind"), "error")
 
+    def test_launch_conflict_prevents_mod_generation(self) -> None:
+        self.window.entries["pinball_launch"].setText("mouseR")
+        with patch.object(GeneratedDialog, "exec") as popup:
+            self.window._generate()
+        popup.assert_not_called()
+        self.assertIn("Launch", self.window.status_label.text())
+        self.assertIn("Right flipper", self.window.status_label.text())
+        self.assertFalse((Path(self.directory.name) / "Movement_keys_rebind").exists())
+
     def test_categories_without_menu_links_have_no_checkbox(self) -> None:
         self.assertNotIn("Claw machine", self.window.link_checks)
         self.assertNotIn("Fishing", self.window.link_checks)
@@ -1463,6 +1604,22 @@ class ContextBindingUiTests(unittest.TestCase):
         self.assertEqual(self.window.entries["pinball_left_key2"].text(), "mouseL")
         self.assertEqual(self.window.entries["pinball_right_key2"].text(), "mouseR")
         self.assertIn("3 missing settings initialized", self.window.layout_status.text())
+
+    def test_older_layout_preserves_menu_7_and_initializes_details_guide(self) -> None:
+        path = Path(self.directory.name) / "old-details-layout.json"
+        self.window.entries["ui_details"].setText("f2")
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
+            self.window._save_layout()
+        data = json.loads(path.read_text(encoding="utf-8"))
+        del data["bindings"]["details_guide"]
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.window._reset_defaults()
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
+            self.window._load_layout()
+        self.assertEqual(self.window.entries["ui_details"].text(), "f2")
+        self.assertEqual(self.window.reference_entries["rock_paper_scissors"].text(), "f2")
+        self.assertEqual(self.window.entries["details_guide"].text(), "5")
+        self.assertIn("1 missing settings initialized", self.window.layout_status.text())
 
     def test_layout_with_separate_cancel_controls_reports_replaced_settings(self) -> None:
         path = Path(self.directory.name) / "separate-cancel-layout.json"

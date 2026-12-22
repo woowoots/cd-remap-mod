@@ -867,7 +867,7 @@ class RebindWindow(QMainWindow):
     def _save_layout(self) -> None:
         self._finish_edit()
         path, _ = QFileDialog.getSaveFileName(
-            self, "Save key layout", self._layout_path or os.path.join(_base_dir(), "key-layout.json"),
+            self, "Save key layout", self._layout_path or os.path.join(self.service.base_dir, "key-layout.json"),
             "JSON files (*.json)",
         )
         if not path:
@@ -888,7 +888,7 @@ class RebindWindow(QMainWindow):
     def _load_layout(self) -> None:
         self._finish_edit()
         path, _ = QFileDialog.getOpenFileName(
-            self, "Load key layout", self._layout_path or _base_dir(), "JSON files (*.json)"
+            self, "Load key layout", self._layout_path or self.service.base_dir, "JSON files (*.json)"
         )
         if not path:
             return

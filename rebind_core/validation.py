@@ -5,6 +5,7 @@ from .rule_catalog import (
     KEY_UNIQUENESS_GROUP_MENU_NAVIGATION,
     KEY_UNIQUENESS_GROUP_MENU_NAVIGATION_2,
     KEY_UNIQUENESS_GROUP_MOVEMENT,
+    KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,
 )
 from .types import ValidationType
 
@@ -96,6 +97,11 @@ def validate_values(values: dict[str, str], available_keys: list[str]) -> tuple[
                 other_tokens = key_tokens.get(other, [])
                 for token in key_tokens.get(spec.field, []):
                     if token in other_tokens:
+                        if group == KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH:
+                            return False, (
+                                f"The key '{token}' is used for both '{spec.ui_label}' and 'Launch'. "
+                                "Launch must differ from the other Pinball / Claw controls."
+                            )
                         return False, (
                             f"The key '{token}' is used for both '{spec.field}' and '{other}'. "
                             f"'{spec.field}' must not overlap with group '{group}'."

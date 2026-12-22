@@ -40,6 +40,7 @@ KEY_UNIQUENESS_GROUP_MOVEMENT = "movement"
 KEY_UNIQUENESS_GROUP_MENU_NAVIGATION = "menu_nav"
 KEY_UNIQUENESS_GROUP_MENU_NAVIGATION_2 = "menu_nav2"
 KEY_UNIQUENESS_GROUP_MENU_ACTION = "menu_action"
+KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH = "pinball_claw_launch"
 
 # Retained for compatibility; bindings now list conflicting groups explicitly.
 ALL_OTHER_KEY_UNIQUENESS_GROUPS = ("*",)
@@ -177,6 +178,8 @@ def _input_action_binding(
     targets: tuple[InputTarget, ...],
     allow_movement_keys: bool = False,
     alternative_group: str = "",
+    key_uniqueness_group: str = "",
+    disjoint_from_key_groups: tuple[str, ...] = (),
 ) -> BindingSpec:
     """Declare a targeted action whose default is also its original XML key."""
     return BindingSpec(
@@ -187,7 +190,12 @@ def _input_action_binding(
             values=(default_value,),
             token_values=True,
         ),
-        disjoint_from_key_groups=() if allow_movement_keys else (KEY_UNIQUENESS_GROUP_MOVEMENT,),
+        key_uniqueness_group=key_uniqueness_group,
+        disjoint_from_key_groups=(
+            disjoint_from_key_groups
+            if allow_movement_keys
+            else (KEY_UNIQUENESS_GROUP_MOVEMENT, *disjoint_from_key_groups)
+        ),
         extra_allowed_keys=("shift",) if default_value == "shift" else (),
         ui_section=ui_section,
         ui_label=ui_label,
@@ -792,11 +800,23 @@ BINDINGS: tuple[BindingSpec, ...] = (
         targets=(input_map_common_exact_names("VHousing_Demolish_Group_UI"),),
     ),
 
-    # This generic UI input is shared by equipment details and scissors.
+    # Keep the existing field name for saved layouts.
+    BindingSpec(
+        "ui_details",
+        source_key="u",
+        targets=_menu_action_slot_targets,
+        selector=_keyboard_key_selector,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_MENU_ACTION,
+        ui_section=UI_SECTION_MENU_ACTION_KEYS,
+        ui_label="Menu 7",
+        default_value="u",
+    ),
     _input_action_binding(
-        field="ui_details", default_value="u",
-        ui_section=UI_SECTION_MENU_ACTION_KEYS, ui_label="Equipment details", linked_to="",
-        targets=(input_map_common_exact_names("UiCommonX2"),),
+        field="details_guide", default_value="5",
+        ui_section=UI_SECTION_MENU_ACTION_KEYS, ui_label="Details / guide", linked_to="",
+        targets=(input_map_common_exact_names(
+            "StatusDetailOpen", "SkillDetailOpen3", "ShowShipCrewList", "ManagementGuide",
+        ),),
     ),
 
     # General minigames
@@ -852,6 +872,7 @@ BINDINGS: tuple[BindingSpec, ...] = (
         ),
         allow_movement_keys=True,
         alternative_group="Left flipper",
+        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
     ),
     _input_action_binding(
         field="pinball_left_key2", default_value="mouseL",
@@ -861,6 +882,7 @@ BINDINGS: tuple[BindingSpec, ...] = (
         ),),
         allow_movement_keys=True,
         alternative_group="Left flipper",
+        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
     ),
     _input_action_binding(
         field="pinball_right", default_value="/",
@@ -870,6 +892,7 @@ BINDINGS: tuple[BindingSpec, ...] = (
         ),
         allow_movement_keys=True,
         alternative_group="Right flipper",
+        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
     ),
     _input_action_binding(
         field="pinball_right_key2", default_value="mouseR",
@@ -879,6 +902,7 @@ BINDINGS: tuple[BindingSpec, ...] = (
         ),),
         allow_movement_keys=True,
         alternative_group="Right flipper",
+        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
     ),
     _input_action_binding(
         field="pinball_launch", default_value="space",
@@ -887,12 +911,14 @@ BINDINGS: tuple[BindingSpec, ...] = (
             input_map_common_exact_names("GimmickInput_PinballLauchDownOnce", "GimmickInput_PinballLauchRelease"),
         ),
         allow_movement_keys=True,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,
     ),
     _input_action_binding(
         field="claw_shake", default_value="x",
         ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Shake", linked_to="",
         targets=(input_map_common_exact_names("GimmickInput_PinballShakeDownOnce"),),
         allow_movement_keys=True,
+        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
     ),
 
     # Card minigames
@@ -939,18 +965,21 @@ BINDINGS: tuple[BindingSpec, ...] = (
         ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 1", linked_to="",
         targets=(input_map_common_exact_names("ClawMachineMiniGameButtonA"),),
         allow_movement_keys=True,
+        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
     ),
     _input_action_binding(
         field="claw_x", default_value="2",
         ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 2", linked_to="",
         targets=(input_map_common_exact_names("ClawMachineMiniGameButtonX"),),
         allow_movement_keys=True,
+        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
     ),
     _input_action_binding(
         field="claw_y", default_value="3",
         ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 3", linked_to="",
         targets=(input_map_common_exact_names("ClawMachineMiniGameButtonY"),),
         allow_movement_keys=True,
+        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
     ),
 
     # Arm wrestling

@@ -588,26 +588,39 @@ class ContextBindingUiTests(unittest.TestCase):
         self._reopen_window()
         self.assertFalse(self.window.remember_layout_check.isChecked())
         self.assertEqual(self.window.entries["card_raise"].text(), DEFAULTS["card_raise"])
-        self.assertFalse((Path(self.directory.name) / "settings.ini").exists())
+        self.assertFalse((Path(self.window.service.settings_dir) / "settings.ini").exists())
         self.assertFalse(Path(self.window.service.session_path).exists())
 
-    def test_frozen_application_stores_session_next_to_executable(self) -> None:
+    def test_frozen_application_stores_session_in_settings_folder(self) -> None:
         executable = str(Path(self.directory.name) / "key-rebind.exe")
         with patch("rebind_ui.service.sys.frozen", True, create=True), \
                 patch("rebind_ui.service.sys.executable", executable):
             service = RebindService()
-        self.assertEqual(service.settings_dir, self.directory.name)
-        self.assertEqual(service.session_path, str(Path(self.directory.name) / "last-session.json"))
+        settings_dir = Path(self.directory.name) / "settings"
+        self.assertEqual(service.settings_dir, str(settings_dir))
+        self.assertEqual(service.session_path, str(settings_dir / "last-session.json"))
         service.save_session_preferences(True, "")
         service.save_layout(
             service.session_path, self.window._layout_bindings(),
             {section: check.isChecked() for section, check in self.window.link_checks.items()},
         )
-        self.assertTrue((Path(self.directory.name) / "settings.ini").is_file())
+        self.assertTrue((settings_dir / "settings.ini").is_file())
         self.assertTrue(Path(service.session_path).is_file())
+        self.assertIn(str(settings_dir), self.window.remember_layout_check.toolTip())
         self._reopen_window()
         self.assertTrue(self.window.remember_layout_check.isChecked())
         self.assertIn("Previous session restored", self.window.layout_status.text())
+
+    def test_old_session_files_are_left_in_place(self) -> None:
+        old_settings = Path(self.directory.name) / "settings.ini"
+        old_snapshot = Path(self.directory.name) / "last-session.json"
+        old_settings.write_text("[General]\nremember_layout=true\n", encoding="utf-8")
+        old_snapshot.write_text("old snapshot", encoding="utf-8")
+        self._reopen_window()
+        self.assertFalse(self.window.remember_layout_check.isChecked())
+        self.assertFalse(Path(self.window.service.settings_dir).exists())
+        self.assertEqual(old_settings.read_text(encoding="utf-8"), "[General]\nremember_layout=true\n")
+        self.assertEqual(old_snapshot.read_text(encoding="utf-8"), "old snapshot")
 
     def test_layout_dialogs_start_in_application_directory_and_remember_selection(self) -> None:
         with patch.object(QFileDialog, "getSaveFileName", return_value=("", "")) as dialog:
@@ -753,7 +766,7 @@ class ContextBindingUiTests(unittest.TestCase):
         self.assertFalse(self.window._session_suspended)
         self.assertFalse(Path(self.window.service.session_path).exists())
         self.window.remember_layout_check.setChecked(False)
-        settings = Path(self.directory.name) / "settings.ini"
+        settings = Path(self.window.service.settings_dir) / "settings.ini"
         contents = "[General]\nremember_layout=not-a-boolean\n"
         settings.write_text(contents, encoding="utf-8")
         self._reopen_window()

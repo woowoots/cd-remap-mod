@@ -51,9 +51,9 @@ Remembering your layout
 - Unfinished settings and optional blank keys are remembered too. Mod files
   are generated only when you click "Generate mod files".
 - Disabling the option stops remembering changes without deleting saved files.
-- Settings and the automatic snapshot are stored beside the executable.
-  Layout dialogs start there by default, but you can choose another location.
-  Existing settings in the old application-settings folder are not moved.
+- Settings and the automatic snapshot are stored in the "settings" folder
+  beside the executable. Layout dialogs start beside the executable by default.
+  Existing settings in older locations are not moved.
 - If restoration fails, the snapshot is preserved and automatic saving pauses.
   Load a layout or reset defaults to resume. Save failures are shown explicitly.
 - If saving fails while closing, choose Cancel to keep editing or Discard to

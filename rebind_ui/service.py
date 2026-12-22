@@ -138,7 +138,9 @@ def _base_dir() -> str:
 class RebindService:
     def __init__(self, base_dir: str | None = None, *, settings_dir: str | None = None) -> None:
         self.base_dir = base_dir or _base_dir()
-        self.settings_dir = settings_dir if settings_dir is not None else self.base_dir
+        self.settings_dir = (
+            settings_dir if settings_dir is not None else os.path.join(self.base_dir, "settings")
+        )
         if not self.settings_dir:
             raise OSError("The application settings directory could not be located.")
         self.session_path = os.path.join(self.settings_dir, "last-session.json")

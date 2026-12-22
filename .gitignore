@@ -16,3 +16,5 @@ Movement_keys_rebind/files/0012/ui/*.xml
 /settings.ini
 /last-session.json
 /key-layout.json
+/settings/settings.ini
+/settings/last-session.json

@@ -2,7 +2,7 @@
 import html
 import re
 
-from .rule_catalog import ALLOW_CUSTOMIZE_DEFAULTS
+from .rule_catalog import CUSTOMIZE_KEYS_TO_ADD
 from .patterns import ALLOW_CUSTOMIZE_SECTION_RE, KEYBOARD_MOUSE_KEY_RE
 
 _PRIMARY_CUSTOMIZE_ROW_TOKENS = ("q", "e", "[", "]")
@@ -49,7 +49,7 @@ def _extract_customizable_rows(text: str) -> tuple[list[list[str]], set[str]]:
 def get_customizable_keys(text: str) -> list[str]:
     rows, seen = _extract_customizable_rows(text)
     if not rows:
-        return sorted(set(ALLOW_CUSTOMIZE_DEFAULTS))
+        return sorted(set(CUSTOMIZE_KEYS_TO_ADD))
 
     ordered: list[str] = []
     ordered_seen: set[str] = set()
@@ -60,7 +60,7 @@ def get_customizable_keys(text: str) -> list[str]:
                 ordered_seen.add(tok)
                 ordered.append(tok)
 
-    for tok in ALLOW_CUSTOMIZE_DEFAULTS:
+    for tok in CUSTOMIZE_KEYS_TO_ADD:
         normalized = _normalize_key_token(tok)
         if normalized not in ordered_seen:
             ordered_seen.add(normalized)
@@ -72,13 +72,13 @@ def get_customizable_keys(text: str) -> list[str]:
 def get_customizable_key_rows(text: str) -> list[str]:
     rows, seen = _extract_customizable_rows(text)
     if not rows:
-        return [" ".join(ALLOW_CUSTOMIZE_DEFAULTS)]
+        return [" ".join(CUSTOMIZE_KEYS_TO_ADD)]
 
     formatted_rows = [" ".join(row_tokens) for row_tokens in rows]
 
-    missing_defaults = [tok for tok in ALLOW_CUSTOMIZE_DEFAULTS if tok not in seen]
-    if missing_defaults:
-        formatted_rows.append(" ".join(missing_defaults))
+    missing_keys = [tok for tok in CUSTOMIZE_KEYS_TO_ADD if tok not in seen]
+    if missing_keys:
+        formatted_rows.append(" ".join(missing_keys))
 
     return formatted_rows
 
@@ -92,8 +92,8 @@ def extract_available_keys_from_file(path: str) -> list[str]:
         return get_customizable_keys(opened_file.read())
 
 
-def _prepend_unique_defaults(value: str, defaults: tuple[str, ...]) -> str:
-    merged = list(defaults)
+def _prepend_unique_keys(value: str, keys: tuple[str, ...]) -> str:
+    merged = list(keys)
     for tok in value.split():
         if tok not in merged:
             merged.append(tok)
@@ -107,33 +107,27 @@ def patch_allow_customize(text: str) -> str:
         rows = list(KEYBOARD_MOUSE_KEY_RE.finditer(body))
         shift_present = any("shift" in match.group(2).split() for match in rows)
         has_primary_row = any(_is_primary_customize_key_entry(match.group(2).split()) for match in rows)
-        defaults = tuple(
-            key for key in ALLOW_CUSTOMIZE_DEFAULTS if key != "shift" or not shift_present
+        keys_to_add = tuple(
+            key for key in CUSTOMIZE_KEYS_TO_ADD if key != "shift" or not shift_present
         )
         rebuilt: list[str] = []
         last_end = 0
         replaced = False
-        shift_added = shift_present
-
         for key_match in rows:
             rebuilt.append(body[last_end:key_match.start()])
             prefix, key_value, suffix = key_match.group(1), key_match.group(2), key_match.group(3)
             tokens = key_value.split()
 
-            if not replaced and _is_primary_customize_key_entry(tokens):
-                key_value = _prepend_unique_defaults(key_value, defaults)
+            if not replaced and (_is_primary_customize_key_entry(tokens) or not has_primary_row):
+                key_value = _prepend_unique_keys(key_value, keys_to_add)
                 replaced = True
-                shift_added = True
-            elif not has_primary_row and not shift_added:
-                key_value = _prepend_unique_defaults(key_value, ("shift",))
-                shift_added = True
 
             rebuilt.append(f"{prefix}{key_value}{suffix}")
             last_end = key_match.end()
 
         rebuilt.append(body[last_end:])
-        if not shift_added:
-            rebuilt.append('\n\t<KeyboardMouse Key="shift"/>\n')
+        if not rows:
+            rebuilt.append(f'\n\t<KeyboardMouse Key="{" ".join(CUSTOMIZE_KEYS_TO_ADD)}"/>\n')
         return f"{start_tag}{''.join(rebuilt)}{end_tag}"
 
     patched_text, count = ALLOW_CUSTOMIZE_SECTION_RE.subn(replace_section, text, count=1)

@@ -95,7 +95,7 @@ def build_sections() -> list[BindingSection]:
                 "field": field,
                 "label": label,
                 "default": DEFAULTS[source],
-                "validation": ValidationType.ALLOWED_KEY.value,
+                "validation": ValidationType.SINGLE_KEY.value,
                 "fixed_key": "",
                 "linked_to": "",
                 "link_section": "",

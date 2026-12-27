@@ -9,7 +9,7 @@ from rebind_core import (
     patch_allow_customize,
 )
 from rebind_core.rule_catalog import (
-    ALLOW_CUSTOMIZE_DEFAULTS,
+    CUSTOMIZE_KEYS_TO_ADD,
     BINDINGS,
     DEFAULTS,
 )
@@ -17,7 +17,7 @@ from rebind_ui import run_gui
 
 
 __all__ = [
-    "ALLOW_CUSTOMIZE_DEFAULTS",
+    "CUSTOMIZE_KEYS_TO_ADD",
     "BINDINGS",
     "DEFAULTS",
     "extract_available_keys_from_file",

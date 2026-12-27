@@ -1,7 +1,7 @@
 """Canonical ordered binding registry."""
 
 from ._catalog_common import (
-    ALLOW_CUSTOMIZE_DEFAULTS,
+    CUSTOMIZE_KEYS_TO_ADD,
     KEY_UNIQUENESS_GROUP_ARM_WRESTLING,
     KEY_UNIQUENESS_GROUP_CARDS,
     KEY_UNIQUENESS_GROUP_MENU_ACTION,
@@ -34,7 +34,7 @@ BINDINGS: tuple[RebindDefinition, ...] = (
 
 DEFAULTS: dict[str, str] = {binding.setting_id: binding.default_value for binding in BINDINGS}
 __all__ = [
-    "ALLOW_CUSTOMIZE_DEFAULTS",
+    "CUSTOMIZE_KEYS_TO_ADD",
     "BINDINGS",
     "DEFAULTS",
     "KEY_UNIQUENESS_GROUP_ARM_WRESTLING",

@@ -1,7 +1,7 @@
 from .types import RebindDefinition, ReplacementMode, RuleGroup, ValidationType
 
 
-ALLOW_CUSTOMIZE_DEFAULTS = ("w", "a", "s", "d", "shift")
+CUSTOMIZE_KEYS_TO_ADD = ("w", "a", "s", "d", "shift")
 
 # These groups are used by validation to enforce uniqueness and disjointness.
 KEY_UNIQUENESS_GROUP_MOVEMENT = "movement"
@@ -32,7 +32,7 @@ def _input_binding(
     key_or_time: str = "Key",
     replacement_mode: ReplacementMode = ReplacementMode.REPLACE_KEY,
     rule_group: RuleGroup = RuleGroup.SPECIFIC,
-    validation: ValidationType = ValidationType.ALLOWED_KEY,
+    validation: ValidationType = ValidationType.SINGLE_KEY,
     allow_movement_keys: bool = False,
     alternative_group: str = "",
     key_uniqueness_group: str = "",

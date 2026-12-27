@@ -625,11 +625,20 @@ class ContextBindingTests(unittest.TestCase):
         with self.assertRaises(MissingCustomizeSectionError):
             patch_allow_customize("<Option/>")
 
-    def test_shift_added_when_primary_customization_row_is_missing(self) -> None:
+    def test_customizable_keys_added_when_primary_row_is_missing(self) -> None:
         source = '<AllowCustomizeInputKey><KeyboardMouse Key="ctrl alt"/></AllowCustomizeInputKey>'
-        self.assertIn('Key="shift ctrl alt"', patch_allow_customize(source))
+        patched = patch_allow_customize(source)
+        self.assertIn('Key="w a s d shift ctrl alt"', patched)
+        self.assertEqual(patch_allow_customize(patched), patched)
+        source = (
+            '<AllowCustomizeInputKey><KeyboardMouse Key="ctrl alt"/>'
+            '<KeyboardMouse Key="shift"/></AllowCustomizeInputKey>'
+        )
+        patched = patch_allow_customize(source)
+        self.assertIn('Key="w a s d ctrl alt"', patched)
+        self.assertEqual(sum(row.split().count("shift") for row in re.findall(r'Key="([^"]*)"', patched)), 1)
         source = '<AllowCustomizeInputKey></AllowCustomizeInputKey>'
-        self.assertIn('<KeyboardMouse Key="shift"/>', patch_allow_customize(source))
+        self.assertIn('<KeyboardMouse Key="w a s d shift"/>', patch_allow_customize(source))
 
     def test_remote_precision_alternatives_can_be_removed_individually(self) -> None:
         source = (SOURCES / "inputmap.xml").read_text(encoding="utf-8")

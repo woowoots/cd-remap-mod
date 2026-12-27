@@ -3,7 +3,7 @@ from enum import Enum
 
 
 class ValidationType(str, Enum):
-    ALLOWED_KEY = "allowed_key"
+    SINGLE_KEY = "single_key"
     KEY_COMBO = "key_combo"
     NON_NEGATIVE_FLOAT = "non_negative_float"
 
@@ -88,7 +88,7 @@ class RebindDefinition:
             
         -----------            
 
-        {{validation}} : Choose what the user may enter: ALLOWED_KEY for
+        {{validation}} : Choose what the user may enter: SINGLE_KEY for
             "r", KEY_COMBO for "ctrl r", or NON_NEGATIVE_FLOAT for "0.2"
             (use the corresponding ValidationType value).
 
@@ -132,7 +132,7 @@ class RebindDefinition:
     original_value: str = ""
     replacement_mode: ReplacementMode = ReplacementMode.REPLACE_EXACT_VALUE
     rule_group: RuleGroup = RuleGroup.SPECIFIC
-    validation: ValidationType = ValidationType.ALLOWED_KEY
+    validation: ValidationType = ValidationType.SINGLE_KEY
     key_uniqueness_group: str = ""
     ui_section: str = ""
     ui_label: str = ""
@@ -149,7 +149,7 @@ class RebindDefinition:
             raise TypeError(f"'{self.setting_id}' rule_group must be a RuleGroup.")
         if self.rule_group == RuleGroup.GENERAL and self.replacement_mode != ReplacementMode.REPLACE_KEY:
             raise ValueError(f"'{self.setting_id}' general rules must use REPLACE_KEY.")
-        if self.fixed_key and self.validation not in (ValidationType.ALLOWED_KEY, ValidationType.KEY_COMBO):
+        if self.fixed_key and self.validation not in (ValidationType.SINGLE_KEY, ValidationType.KEY_COMBO):
             raise ValueError(f"'{self.setting_id}' fixed_key requires a key or key combo.")
         if not isinstance(self.disjoint_from_key_groups, tuple) or any(
             not isinstance(group, str) or not group for group in self.disjoint_from_key_groups

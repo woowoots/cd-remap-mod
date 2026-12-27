@@ -13,9 +13,9 @@ def default_layout_values(combo_fields: Collection[str]) -> dict[str, str | list
 def category_default_values(
     fields: tuple[str, ...], linked_sections: Collection[str]
 ) -> dict[str, str]:
-    specs = {spec.field: spec for spec in BINDINGS}
+    specs = {spec.setting_id: spec for spec in BINDINGS}
     return {
         field: DEFAULTS[field]
         for field in fields
-        if not (specs[field].linked_to and specs[field].ui_section in linked_sections)
+        if not (specs[field].linked_setting_id and specs[field].ui_section in linked_sections)
     }

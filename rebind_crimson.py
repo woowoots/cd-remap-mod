@@ -12,7 +12,6 @@ from rebind_core.rule_catalog import (
     ALLOW_CUSTOMIZE_DEFAULTS,
     BINDINGS,
     DEFAULTS,
-    BINDING_RULE_SPECS,
 )
 from rebind_ui import run_gui
 
@@ -21,7 +20,6 @@ __all__ = [
     "ALLOW_CUSTOMIZE_DEFAULTS",
     "BINDINGS",
     "DEFAULTS",
-    "BINDING_RULE_SPECS",
     "extract_available_keys_from_file",
     "generate_rebind_outputs",
     "get_customizable_key_rows",

@@ -1,68 +1,80 @@
 """Trader-specific bindings."""
 
 from ._catalog_common import (
-    BindingSpec,
     KEY_UNIQUENESS_GROUP_MOVEMENT,
-    TagSelector,
-    UI_SECTION_TRADE,
-    _input_action_binding,
-    input_map_common_exact_names,
-    input_map_common_name_substrings,
+    _input_binding,
 )
+from .types import RebindDefinition
+from .ui_sections import UI_SECTION_TRADE
 
 
-TRADER_PRIMARY_BINDINGS: tuple[BindingSpec, ...] = (
-    BindingSpec(
-        "trade_move_item",
-        targets=(input_map_common_name_substrings("TradeManagementMoveItem1"),),
-        selector=TagSelector(tag="KeyboardMouse", values=("space",)),
+TRADER_BINDINGS: tuple[RebindDefinition, ...] = (
+    RebindDefinition(
+        setting_id="trade_move_item",
+        inputmap_common_names_containing=("TradeManagementMoveItem1",),
+        device_types=("KeyboardMouse",),
+        original_value="space",
+        default_value="space",
         disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_MOVEMENT,),
         ui_section=UI_SECTION_TRADE,
         ui_label="Transfer item",
-        default_value="space",
     ),
-    BindingSpec(
-        "trade_modifier",
-        targets=(input_map_common_name_substrings("TradeShiftDownonce", "TradeShiftRelease"),),
-        selector=TagSelector(tag="KeyboardMouse", values=("shift",)),
+    RebindDefinition(
+        setting_id="trade_modifier",
+        inputmap_common_names_containing=("TradeShiftDownonce", "TradeShiftRelease"),
+        device_types=("KeyboardMouse",),
+        original_value="shift",
+        default_value="shift",
         disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_MOVEMENT,),
-        extra_allowed_keys=("shift",),
         ui_section=UI_SECTION_TRADE,
         ui_label="Transfer modifier",
-        default_value="shift",
     ),
-)
-
-
-TRADER_BINDINGS: tuple[BindingSpec, ...] = (
-    _input_action_binding(
-        field="trade_move_two", default_value="e",
-        ui_section=UI_SECTION_TRADE, ui_label="Transfer multiple items", linked_to="slot2",
-        targets=(input_map_common_exact_names("TradeManagementMoveItem2"),),
+    _input_binding(
+        setting_id="trade_move_two",
+        inputmap_common_names=("TradeManagementMoveItem2",),
+        original_value="e",
+        ui_section=UI_SECTION_TRADE,
+        ui_label="Transfer multiple items",
+        linked_setting_id="slot2",
     ),
-    _input_action_binding(
-        field="trade_move_all", default_value="r",
-        ui_section=UI_SECTION_TRADE, ui_label="Transfer all items", linked_to="slot3",
-        targets=(input_map_common_exact_names("TradeManagementMoveItemAll"),),
+    _input_binding(
+        setting_id="trade_move_all",
+        inputmap_common_names=("TradeManagementMoveItemAll",),
+        original_value="r",
+        ui_section=UI_SECTION_TRADE,
+        ui_label="Transfer all items",
+        linked_setting_id="slot3",
     ),
-    _input_action_binding(
-        field="trade_filter", default_value="r",
-        ui_section=UI_SECTION_TRADE, ui_label="World map filter", linked_to="slot3",
-        targets=(input_map_common_exact_names("TradeManagementSetWorldMapFilter"),),
+    _input_binding(
+        setting_id="trade_filter",
+        inputmap_common_names=("TradeManagementSetWorldMapFilter",),
+        original_value="r",
+        ui_section=UI_SECTION_TRADE,
+        ui_label="World map filter",
+        linked_setting_id="slot3",
     ),
-    _input_action_binding(
-        field="trade_previous", default_value="z",
-        ui_section=UI_SECTION_TRADE, ui_label="Previous inventory", linked_to="menu_left2",
-        targets=(input_map_common_exact_names("TradeManagementMovePrevInventory"),),
+    _input_binding(
+        setting_id="trade_previous",
+        inputmap_common_names=("TradeManagementMovePrevInventory",),
+        original_value="z",
+        ui_section=UI_SECTION_TRADE,
+        ui_label="Previous inventory",
+        linked_setting_id="menu_left2",
     ),
-    _input_action_binding(
-        field="trade_next", default_value="c",
-        ui_section=UI_SECTION_TRADE, ui_label="Next inventory", linked_to="menu_right2",
-        targets=(input_map_common_exact_names("TradeManagementMoveNextInventory"),),
+    _input_binding(
+        setting_id="trade_next",
+        inputmap_common_names=("TradeManagementMoveNextInventory",),
+        original_value="c",
+        ui_section=UI_SECTION_TRADE,
+        ui_label="Next inventory",
+        linked_setting_id="menu_right2",
     ),
-    _input_action_binding(
-        field="trade_close", default_value="mouseX1",
-        ui_section=UI_SECTION_TRADE, ui_label="Close trade", linked_to="",
-        targets=(input_map_common_exact_names("TradeManagementMouseClose"),),
+    _input_binding(
+        setting_id="trade_close",
+        inputmap_common_names=("TradeManagementMouseClose",),
+        original_value="mouseX1",
+        ui_section=UI_SECTION_TRADE,
+        ui_label="Close trade",
+        linked_setting_id="",
     ),
 )

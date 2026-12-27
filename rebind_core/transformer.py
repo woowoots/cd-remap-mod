@@ -7,7 +7,7 @@ from .patterns import (
     NAME_ATTR_RE,
 )
 from .rule_catalog import BINDINGS
-from .types import BindingSpec, InputTarget, RebindConfig, SourceFile, TagSelector
+from .types import RebindDefinition, RebindConfig, ReplacementMode, RuleGroup, SourceFile
 
 
 TAG_RE = re.compile(r"<([A-Za-z_][A-Za-z0-9_]*)\b[^>]*?/?>")
@@ -27,43 +27,53 @@ def _set_attr_value(tag: str, attr: str, value: str) -> str:
     return tag
 
 
-def _selector_matches_tag(selector: TagSelector, tag_name: str, tag: str) -> bool:
-    if selector.tag and selector.tag != tag_name:
+def _device_matches(definition: RebindDefinition, tag_name: str, tag: str) -> bool:
+    if definition.device_types and tag_name not in definition.device_types:
         return False
-    if selector.tags and tag_name not in selector.tags:
-        return False
-    if selector.names:
+    if definition.device_names:
         name_value = _attr_value(tag, "Name")
-        if name_value not in selector.names:
+        if name_value not in definition.device_names:
             return False
-    if selector.attribute and _attr_value(tag, selector.attribute) is None:
+    if definition.key_or_time and _attr_value(tag, definition.key_or_time) is None:
         return False
-    if selector.values:
-        value = _attr_value(tag, selector.attribute)
-        if selector.token_values:
-            if value is None or not any(token in selector.values for token in value.split()):
+    if definition.rule_group == RuleGroup.SPECIFIC and definition.replacement_mode in (
+        ReplacementMode.REPLACE_KEY,
+        ReplacementMode.REPLACE_EXACT_VALUE,
+    ):
+        value = _attr_value(tag, definition.key_or_time)
+        if definition.replacement_mode == ReplacementMode.REPLACE_KEY:
+            if value is None or definition.original_value not in value.split():
                 return False
-        elif value not in selector.values:
+        elif value != definition.original_value:
             return False
     return True
 
 
-def _target_matches_input_name(input_name: str, target: InputTarget) -> bool:
-    if target.exact_input_names and input_name not in target.exact_input_names:
+def _matches_input_name(input_name: str, definition: RebindDefinition, source_file: SourceFile) -> bool:
+    if source_file == SourceFile.INPUTMAP:
+        names, fragments = definition.inputmap_names, definition.inputmap_names_containing
+        all_names = definition.all_inputmap_names
+    else:
+        names, fragments = definition.inputmap_common_names, definition.inputmap_common_names_containing
+        all_names = definition.all_inputmap_common_names
+    if all_names:
+        return True
+    if not (names or fragments):
         return False
-    return not target.input_name_substrings or any(
-        substring in input_name for substring in target.input_name_substrings
-    )
+    if names and input_name not in names:
+        return False
+    return not fragments or any(fragment in input_name for fragment in fragments)
 
 
-_BINDINGS_BY_SOURCE: dict[SourceFile, tuple[tuple[BindingSpec, InputTarget], ...]] = {
-    source_file: tuple(
-        (binding, target)
-        for binding in BINDINGS
-        for target in binding.targets
-        if target.source_file == source_file and not target.ignore
-    )
-    for source_file in SourceFile
+_BINDINGS_BY_SOURCE: dict[SourceFile, tuple[RebindDefinition, ...]] = {
+    SourceFile.INPUTMAP: tuple(
+        binding for binding in BINDINGS
+        if binding.all_inputmap_names or binding.inputmap_names or binding.inputmap_names_containing
+    ),
+    SourceFile.INPUTMAP_COMMON: tuple(
+        binding for binding in BINDINGS
+        if binding.all_inputmap_common_names or binding.inputmap_common_names or binding.inputmap_common_names_containing
+    ),
 }
 
 
@@ -79,50 +89,50 @@ def transform_input_block(
     input_name = name_match.group(1) if name_match else ""
 
     applicable_rules = tuple(
-        (binding, target)
-        for binding, target in _BINDINGS_BY_SOURCE[source_file]
-        if _target_matches_input_name(input_name, target)
+        binding
+        for binding in _BINDINGS_BY_SOURCE[source_file]
+        if _matches_input_name(input_name, binding, source_file)
     )
 
-    token_rules = [
-        binding for binding, _target in applicable_rules if binding.source_key
+    general_rules = [
+        binding for binding in applicable_rules
+        if binding.rule_group == RuleGroup.GENERAL
     ]
-    direct_rules = [
-        binding for binding, _target in applicable_rules if not binding.source_key
+    specific_rules = [
+        binding for binding in applicable_rules
+        if binding.rule_group == RuleGroup.SPECIFIC
     ]
 
     active_remaps: dict[str, str] = {}
-    key_selectors: list[TagSelector] = []
-    for rule in token_rules:
-        active_remaps.setdefault(rule.source_key, config.key_values[rule.field])
-        key_selectors.append(rule.selector)
+    for rule in general_rules:
+        active_remaps.setdefault(rule.original_value, config.key_values[rule.setting_id])
 
     def replace_key_in_tag(tag_match: re.Match[str]) -> str:
         tag_name = tag_match.group(1)
         tag = tag_match.group(0)
-        selector = next((s for s in key_selectors if _selector_matches_tag(s, tag_name, tag)), None)
+        device_rule = next((rule for rule in general_rules if _device_matches(rule, tag_name, tag)), None)
         current_tag = tag
-        if selector is not None:
-            raw_value = _attr_value(tag, selector.attribute)
+        if device_rule is not None:
+            raw_value = _attr_value(tag, device_rule.key_or_time)
             if raw_value is not None:
                 remapped_value = " ".join(active_remaps.get(tok, tok) for tok in raw_value.split())
                 if remapped_value != raw_value:
-                    current_tag = _set_attr_value(tag, selector.attribute, remapped_value)
+                    current_tag = _set_attr_value(tag, device_rule.key_or_time, remapped_value)
 
-        for rule in direct_rules:
-            if _selector_matches_tag(rule.selector, tag_name, tag):
-                value = config.key_values[rule.field]
+        for rule in specific_rules:
+            if _device_matches(rule, tag_name, tag):
+                value = config.key_values[rule.setting_id]
                 if rule.alternative_group and not value.strip():
                     return ""
-                if rule.selector.token_values:
-                    original = _attr_value(tag, rule.selector.attribute)
-                    current = _attr_value(current_tag, rule.selector.attribute)
+                if rule.replacement_mode == ReplacementMode.REPLACE_KEY:
+                    original = _attr_value(tag, rule.key_or_time)
+                    current = _attr_value(current_tag, rule.key_or_time)
                     if original is not None and current is not None:
                         value = " ".join(
-                            config.key_values[rule.field] if token in rule.selector.values else changed
+                            config.key_values[rule.setting_id] if token == rule.original_value else changed
                             for token, changed in zip(original.split(), current.split())
                         )
-                current_tag = _set_attr_value(current_tag, rule.selector.attribute, value)
+                current_tag = _set_attr_value(current_tag, rule.key_or_time, value)
         return current_tag
 
     new_body = TAG_RE.sub(replace_key_in_tag, body)

@@ -2,12 +2,14 @@
 import html
 import re
 
-from .rule_catalog import ALLOW_CUSTOMIZE_DEFAULTS, BINDINGS
+from .rule_catalog import ALLOW_CUSTOMIZE_DEFAULTS
 from .patterns import ALLOW_CUSTOMIZE_SECTION_RE, KEYBOARD_MOUSE_KEY_RE
 
-_PRIMARY_CUSTOMIZE_ROW_SOURCE_KEYS = tuple(
-    binding.source_key for binding in BINDINGS if binding.is_primary_customize_key_source
-)
+_PRIMARY_CUSTOMIZE_ROW_TOKENS = ("q", "e", "[", "]")
+
+
+class MissingCustomizeSectionError(ValueError):
+    pass
 
 
 def normalize_user_key(value: str) -> str:
@@ -82,11 +84,7 @@ def get_customizable_key_rows(text: str) -> list[str]:
 
 
 def _is_primary_customize_key_entry(tokens: list[str]) -> bool:
-    return (
-        all(m in tokens for m in _PRIMARY_CUSTOMIZE_ROW_SOURCE_KEYS)
-        and "[" in tokens
-        and "]" in tokens
-    )
+    return all(token in tokens for token in _PRIMARY_CUSTOMIZE_ROW_TOKENS)
 
 
 def extract_available_keys_from_file(path: str) -> list[str]:
@@ -94,8 +92,8 @@ def extract_available_keys_from_file(path: str) -> list[str]:
         return get_customizable_keys(opened_file.read())
 
 
-def _prepend_unique_defaults(value: str) -> str:
-    merged = list(ALLOW_CUSTOMIZE_DEFAULTS)
+def _prepend_unique_defaults(value: str, defaults: tuple[str, ...]) -> str:
+    merged = list(defaults)
     for tok in value.split():
         if tok not in merged:
             merged.append(tok)
@@ -106,25 +104,39 @@ def patch_allow_customize(text: str) -> str:
 
     def replace_section(section_match: re.Match[str]) -> str:
         start_tag, body, end_tag = section_match.group(1), section_match.group(2), section_match.group(3)
-
+        rows = list(KEYBOARD_MOUSE_KEY_RE.finditer(body))
+        shift_present = any("shift" in match.group(2).split() for match in rows)
+        has_primary_row = any(_is_primary_customize_key_entry(match.group(2).split()) for match in rows)
+        defaults = tuple(
+            key for key in ALLOW_CUSTOMIZE_DEFAULTS if key != "shift" or not shift_present
+        )
         rebuilt: list[str] = []
         last_end = 0
         replaced = False
+        shift_added = shift_present
 
-        for key_match in KEYBOARD_MOUSE_KEY_RE.finditer(body):
+        for key_match in rows:
             rebuilt.append(body[last_end:key_match.start()])
             prefix, key_value, suffix = key_match.group(1), key_match.group(2), key_match.group(3)
             tokens = key_value.split()
 
             if not replaced and _is_primary_customize_key_entry(tokens):
-                key_value = _prepend_unique_defaults(key_value)
+                key_value = _prepend_unique_defaults(key_value, defaults)
                 replaced = True
+                shift_added = True
+            elif not has_primary_row and not shift_added:
+                key_value = _prepend_unique_defaults(key_value, ("shift",))
+                shift_added = True
 
             rebuilt.append(f"{prefix}{key_value}{suffix}")
             last_end = key_match.end()
 
         rebuilt.append(body[last_end:])
+        if not shift_added:
+            rebuilt.append('\n\t<KeyboardMouse Key="shift"/>\n')
         return f"{start_tag}{''.join(rebuilt)}{end_tag}"
 
-    patched_text, _ = ALLOW_CUSTOMIZE_SECTION_RE.subn(replace_section, text, count=1)
+    patched_text, count = ALLOW_CUSTOMIZE_SECTION_RE.subn(replace_section, text, count=1)
+    if not count:
+        raise MissingCustomizeSectionError("inputmap.xml is missing the AllowCustomizeInputKey section.")
     return patched_text

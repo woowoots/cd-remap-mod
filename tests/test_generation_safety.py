@@ -69,6 +69,30 @@ class GenerationSafetyTests(unittest.TestCase):
             self.assertIn('<KeyboardMouse Key="&quot;" Method="downonce"/>', capture)
             self.assertIn('<KeyboardMouse Key="&quot;" Method="release"/>', capture)
 
+    def test_generation_keeps_remote_wheel_and_adds_shift_without_editing_source(self) -> None:
+        sources = ROOT / "vanilla_sources_files"
+        source = sources / "inputmap.xml"
+        original = source.read_bytes()
+        values = DEFAULTS | {"remote_rotation_x": "f4 mouseWheel"}
+        with tempfile.TemporaryDirectory() as directory:
+            result = RebindService(directory).generate(
+                values, str(source), str(sources / "inputmap_common.xml")
+            )
+            self.assertTrue(result["ok"], result)
+            output = Path(result["files"][0]).read_text(encoding="utf-8")
+            section = output.split("<AllowCustomizeInputKey>", 1)[1].split("</AllowCustomizeInputKey>", 1)[0]
+            self.assertRegex(section, r'\bshift\b')
+            rotation = output.split('<Input Name="RemoteCatch_ControlRotation_UI">', 1)[1].split("</>", 1)[0]
+            self.assertIn('Key="f4 mouseWheel"', rotation)
+            self.assertIn('Key="mouseWheel"', rotation)
+            self.assertEqual(source.read_bytes(), original)
+            invalid = RebindService(directory).generate(
+                values | {"remote_rotation_y": "f4"},
+                str(source), str(sources / "inputmap_common.xml")
+            )
+            self.assertFalse(invalid["ok"])
+            self.assertIn("mouseWheel", invalid["error"])
+
 
 class OutputPairTests(unittest.TestCase):
     def test_failure_while_preparing_backups_does_not_replace_outputs(self) -> None:

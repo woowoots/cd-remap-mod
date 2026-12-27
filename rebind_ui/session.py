@@ -18,7 +18,7 @@ class SessionCallbacks:
     bindings: Callable[[], dict[str, str | list[str]]]
     apply_layout: Callable[[dict[str, str | list[str]], dict[str, bool]], None]
     feedback: Callable[[str, str, str], None]
-    loaded_feedback: Callable[[str, int, bool, str], None]
+    loaded_feedback: Callable[[str, int, bool, int, str], None]
     feedback_text: Callable[[], str]
 
 
@@ -63,7 +63,7 @@ class SessionController:
         if not enabled:
             return
         try:
-            bindings, links, missing, removed = self.service.load_layout(self.service.session_path)
+            bindings, links, missing, removed, reset_fixed_keys = self.service.load_layout(self.service.session_path)
         except FileNotFoundError:
             return
         except (OSError, UnicodeError, ValueError) as exc:
@@ -76,7 +76,7 @@ class SessionController:
             return
         self.callbacks.apply_layout(bindings, links)
         self.callbacks.loaded_feedback(
-            "Previous session restored", missing, removed, self.service.session_path
+            "Previous session restored", missing, removed, reset_fixed_keys, self.service.session_path
         )
 
     def persist_preferences(self, context: str = "") -> bool:

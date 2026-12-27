@@ -11,11 +11,12 @@ from PySide6.QtWidgets import (
 )
 
 from rebind_core.rule_catalog import BINDINGS
+from rebind_core.ui_sections import UI_CONTEXT_SECTIONS
 
 from .key_preview import render_available_keys
 from .reset import category_default_values, default_layout_values
 from .sections import SectionBuilderContext, append_section
-from .service import UI_CONTEXT_SECTIONS, RebindService, _base_dir
+from .service import RebindService, _base_dir
 from .session import SessionCallbacks, SessionController
 from .styles import STYLESHEET
 from .widgets import GeneratedDialog
@@ -412,8 +413,8 @@ class RebindWindow(QMainWindow):
         self._sync_navigation()
 
         for spec in BINDINGS:
-            if spec.linked_to:
-                self.entries[spec.linked_to].textChanged.connect(
+            if spec.linked_setting_id:
+                self.entries[spec.linked_setting_id].textChanged.connect(
                     lambda _value, section=spec.ui_section: self._sync_section_links(section)
                 )
         for section in state["sections"]:
@@ -510,13 +511,13 @@ class RebindWindow(QMainWindow):
     def _sync_section_links(self, section: str) -> None:
         linked = self.link_checks[section].isChecked()
         for spec in BINDINGS:
-            if spec.ui_section != section or not spec.linked_to:
+            if spec.ui_section != section or not spec.linked_setting_id:
                 continue
-            entry = self.entries[spec.field]
+            entry = self.entries[spec.setting_id]
             if linked:
                 if entry is self._active_entry:
                     self._finish_edit()
-                entry.setText(self.entries[spec.linked_to].text())
+                entry.setText(self.entries[spec.linked_setting_id].text())
             entry.setEnabled(not linked)
             entry.setCursor(
                 Qt.CursorShape.ArrowCursor if linked else
@@ -642,21 +643,27 @@ class RebindWindow(QMainWindow):
         if not path:
             return
         try:
-            bindings, links, missing, removed_settings = self.service.load_layout(path)
+            bindings, links, missing, removed_settings, reset_fixed_keys = self.service.load_layout(path)
         except (OSError, UnicodeError, ValueError) as exc:
             self._layout_error(f"Could not load layout: {exc}")
             return
         self._apply_layout(bindings, links)
         self._layout_path = path
-        self._loaded_layout_feedback(f"Layout loaded: {os.path.basename(path)}", missing, removed_settings, path)
+        self._loaded_layout_feedback(
+            f"Layout loaded: {os.path.basename(path)}", missing, removed_settings, reset_fixed_keys, path
+        )
         self._session.persist_preferences("Layout loaded. ")
         self._session.resume()
 
-    def _loaded_layout_feedback(self, message: str, missing: int, removed: bool, path: str) -> None:
+    def _loaded_layout_feedback(
+        self, message: str, missing: int, removed: bool, reset_fixed_keys: int, path: str
+    ) -> None:
         if missing:
             message += f" ({missing} missing settings initialized from defaults or menu links.)"
         if removed:
             message += " Removed settings were ignored."
+        if reset_fixed_keys:
+            message += f" {reset_fixed_keys} fixed-key settings were reset to defaults."
         self._layout_feedback(message, "success", path)
 
     def _apply_layout(self, bindings: dict[str, str | list[str]], links: dict[str, bool]) -> None:

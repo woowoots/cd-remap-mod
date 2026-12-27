@@ -35,17 +35,26 @@ Editing your keys
 - Remote control precision has two alternative keys, Ctrl and mouseX1 by
   default. The game places precision in the Aim / Guard customization group,
   so an in-game Aim / Guard rebind may also affect it.
+- Remote rotation always uses the mouse wheel. Rotation X lets you change its
+  modifier; Rotation Y is fixed. Older layouts with different rotation keys
+  are reset to defaults when loaded.
+- The generated customizable-key list includes "shift" as well as "lshift"
+  and "rshift"; the original files are not changed.
 - Minigames are grouped in one section with game-specific subheadings.
+- Cards (including Call / Start), Arm wrestling, Milking cow and Photo Mode
+  keys must be unique within their respective groups. This also applies when
+  their keys follow linked menu controls.
 - Movement keys must be unique and separate from other bindings, except
   editable minigame actions, which may share movement keys.
 - Uncheck "Keep menu keys linked" to edit linked controls independently.
 - Key 1 / Key 2 rows are alternatives. Either may be blank, but at least one
   must remain set. For Cursor Key 1, clear both combo fields to disable it.
-- Read-only controls follow the setting named beside them.
+- Read-only controls either follow the named setting or show a fixed key.
 - Each expanded category has "Reset category to defaults". It preserves menu
   links: linked keys keep following their menu settings.
 - "Save layout" and "Load layout" let you keep and restore your settings.
-  Layouts from the previous minigame menu must be recreated.
+  Layouts from the previous minigame menu, or saved before the Menu 7
+  identifier change, must be recreated.
 - "Reset defaults" restores the application's default bindings.
 
 Remembering your layout
@@ -66,6 +75,7 @@ Remembering your layout
   beside the executable. Layout dialogs start beside the executable by default.
   Existing settings in older locations are not moved.
 - If restoration fails, the snapshot is preserved and automatic saving pauses.
+  Snapshots saved before the Menu 7 identifier change cannot be restored.
   Load a layout or reset defaults to resume. Save failures are shown explicitly.
 - If saving fails while closing, choose Cancel to keep editing or Discard to
   close without saving the latest changes.

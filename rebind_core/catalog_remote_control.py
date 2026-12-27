@@ -1,67 +1,70 @@
 """Remote-control bindings."""
 
 from ._catalog_common import (
-    BindingSpec,
-    TagSelector,
-    UI_SECTION_REMOTE_CONTROL,
-    ValidationType,
-    _input_action_binding,
-    input_map_exact_names,
+    _input_binding,
 )
+from .types import RebindDefinition, ValidationType
+from .ui_sections import UI_SECTION_REMOTE_CONTROL
 
 
-REMOTE_CONTROL_BINDINGS: tuple[BindingSpec, ...] = (
-    BindingSpec(
-        "remote_precision",
-        targets=(input_map_exact_names("RemoteCatch_ControlPosition_Precision"),),
-        selector=TagSelector(tag="KeyboardMouse", names=("OverrideKey1",), values=("ctrl",)),
+REMOTE_CONTROL_BINDINGS: tuple[RebindDefinition, ...] = (
+    RebindDefinition(
+        setting_id="remote_precision",
+        inputmap_names=("RemoteCatch_ControlPosition_Precision",),
+        device_types=("KeyboardMouse",),
+        device_names=("OverrideKey1",),
+        original_value="ctrl",
+        default_value="ctrl",
         ui_section=UI_SECTION_REMOTE_CONTROL,
         ui_label="Precision control — Key 1",
         alternative_group="Precision control",
-        default_value="ctrl",
     ),
-    BindingSpec(
-        "remote_precision_key2",
-        targets=(input_map_exact_names("RemoteCatch_ControlPosition_Precision"),),
-        selector=TagSelector(tag="KeyboardMouse", names=("OverrideKey2",), values=("mouseX1",)),
+    RebindDefinition(
+        setting_id="remote_precision_key2",
+        inputmap_names=("RemoteCatch_ControlPosition_Precision",),
+        device_types=("KeyboardMouse",),
+        device_names=("OverrideKey2",),
+        original_value="mouseX1",
+        default_value="mouseX1",
         ui_section=UI_SECTION_REMOTE_CONTROL,
         ui_label="Precision control — Key 2",
         alternative_group="Precision control",
-        default_value="mouseX1",
     ),
-    _input_action_binding(
-        field="remote_pull", default_value="mouseL",
-        ui_section=UI_SECTION_REMOTE_CONTROL, ui_label="Pull", linked_to="",
-        targets=(input_map_exact_names("RemoteCatch_ControlPosition_Pull"),),
+    _input_binding(
+        setting_id="remote_pull",
+        inputmap_names=("RemoteCatch_ControlPosition_Pull",),
+        original_value="mouseL",
+        ui_section=UI_SECTION_REMOTE_CONTROL,
+        ui_label="Pull",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="remote_push", default_value="mouseR",
-        ui_section=UI_SECTION_REMOTE_CONTROL, ui_label="Push", linked_to="",
-        targets=(input_map_exact_names("RemoteCatch_ControlPosition_Push"),),
+    _input_binding(
+        setting_id="remote_push",
+        inputmap_names=("RemoteCatch_ControlPosition_Push",),
+        original_value="mouseR",
+        ui_section=UI_SECTION_REMOTE_CONTROL,
+        ui_label="Push",
+        linked_setting_id="",
     ),
-    BindingSpec(
-        "remote_rotation_x",
-        targets=(input_map_exact_names("RemoteCatch_ControlRotation_UI"),),
-        selector=TagSelector(
-            tag="KeyboardMouse",
-            values=("mouseWheel ctrl",),
-        ),
+    RebindDefinition(
+        setting_id="remote_rotation_x",
+        inputmap_names=("RemoteCatch_ControlRotation_UI",),
+        device_types=("KeyboardMouse",),
+        original_value="mouseWheel ctrl",
+        default_value="ctrl mouseWheel",
         validation=ValidationType.KEY_COMBO,
-        extra_allowed_keys=("mouseWheel",),
+        fixed_key="mouseWheel",
         ui_section=UI_SECTION_REMOTE_CONTROL,
         ui_label="Rotation X (horizontal)",
-        default_value="ctrl mouseWheel",
     ),
-    BindingSpec(
-        "remote_rotation_y",
-        targets=(input_map_exact_names("RemoteCatch_ControlRotation_UI"),),
-        selector=TagSelector(
-            tag="KeyboardMouse",
-            values=("mouseWheel",),
-        ),
-        extra_allowed_keys=("mouseWheel",),
+    RebindDefinition(
+        setting_id="remote_rotation_y",
+        inputmap_names=("RemoteCatch_ControlRotation_UI",),
+        device_types=("KeyboardMouse",),
+        original_value="mouseWheel",
+        default_value="mouseWheel",
+        fixed_key="mouseWheel",
         ui_section=UI_SECTION_REMOTE_CONTROL,
         ui_label="Rotation Y (vertical)",
-        default_value="mouseWheel",
     ),
 )

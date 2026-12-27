@@ -1,86 +1,120 @@
 """Barber and DyeView bindings."""
 
 from ._catalog_common import (
-    BindingSpec,
     KEY_UNIQUENESS_GROUP_MENU_ACTION,
     KEY_UNIQUENESS_GROUP_MENU_NAVIGATION,
-    KEY_UNIQUENESS_GROUP_MOVEMENT,
-    TagSelector,
-    UI_SECTION_BARBER,
-    _input_action_binding,
-    input_map_common_exact_names,
-    input_map_common_name_substrings,
+    _input_binding,
 )
+from .types import RebindDefinition, ReplacementMode
+from .ui_sections import UI_SECTION_BARBER
 
 
-BARBER_BINDINGS: tuple[BindingSpec, ...] = (
-    BindingSpec(
-        "barber_focus",
-        targets=(input_map_common_name_substrings("BarberToggleShowOnlyFocusCustomizing"),),
-        selector=TagSelector(tag="KeyboardMouse", values=("z",)),
-        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_MOVEMENT, KEY_UNIQUENESS_GROUP_MENU_ACTION, KEY_UNIQUENESS_GROUP_MENU_NAVIGATION),
+BARBER_BINDINGS: tuple[RebindDefinition, ...] = (
+    _input_binding(
+        setting_id="barber_focus",
+        inputmap_common_names_containing=("BarberToggleShowOnlyFocusCustomizing",),
+        device_types=("KeyboardMouse",),
+        original_value="z",
+        replacement_mode=ReplacementMode.REPLACE_EXACT_VALUE,
+        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_MENU_ACTION, KEY_UNIQUENESS_GROUP_MENU_NAVIGATION),
         ui_section=UI_SECTION_BARBER,
         ui_label="Focused customization",
-        default_value="z",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="barber_guide_left", default_value="u",
-        ui_section=UI_SECTION_BARBER, ui_label="Key guide left", linked_to="",
-        targets=(input_map_common_exact_names("DyeViewSelectKeyGuideDpadLeft"),),
+    _input_binding(
+        setting_id="barber_guide_left",
+        inputmap_common_names=("DyeViewSelectKeyGuideDpadLeft",),
+        original_value="u",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Key guide left",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="barber_guide_right", default_value="h",
-        ui_section=UI_SECTION_BARBER, ui_label="Key guide right", linked_to="",
-        targets=(input_map_common_exact_names("DyeViewSelectKeyGuideDpadRight"),),
+    _input_binding(
+        setting_id="barber_guide_right",
+        inputmap_common_names=("DyeViewSelectKeyGuideDpadRight",),
+        original_value="h",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Key guide right",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="barber_confirm", default_value="space",
-        ui_section=UI_SECTION_BARBER, ui_label="Confirm", linked_to="",
-        targets=(input_map_common_exact_names("DyeViewConfirm"),),
+    _input_binding(
+        setting_id="barber_confirm",
+        inputmap_common_names=("DyeViewConfirm",),
+        original_value="space",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Confirm",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="barber_action_x", default_value="f",
-        ui_section=UI_SECTION_BARBER, ui_label="Interaction X", linked_to="slot4",
-        targets=(input_map_common_exact_names("DyeViewInteractionX"),),
+    _input_binding(
+        setting_id="barber_action_x",
+        inputmap_common_names=("DyeViewInteractionX",),
+        original_value="f",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Interaction X",
+        linked_setting_id="slot4",
     ),
-    _input_action_binding(
-        field="barber_action_y", default_value="r",
-        ui_section=UI_SECTION_BARBER, ui_label="Interaction Y", linked_to="slot3",
-        targets=(input_map_common_exact_names("DyeViewInteractionY"),),
+    _input_binding(
+        setting_id="barber_action_y",
+        inputmap_common_names=("DyeViewInteractionY",),
+        original_value="r",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Interaction Y",
+        linked_setting_id="slot3",
     ),
-    _input_action_binding(
-        field="barber_cancel", default_value="escape",
-        ui_section=UI_SECTION_BARBER, ui_label="Cancel / close", linked_to="",
-        targets=(input_map_common_exact_names("DyeViewCancel"),),
+    _input_binding(
+        setting_id="barber_cancel",
+        inputmap_common_names=("DyeViewCancel",),
+        original_value="escape",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Cancel / close",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="barber_rollback", default_value="c",
-        ui_section=UI_SECTION_BARBER, ui_label="Roll back", linked_to="",
-        targets=(input_map_common_exact_names("DyeViewRollBack"),),
+    _input_binding(
+        setting_id="barber_rollback",
+        inputmap_common_names=("DyeViewRollBack",),
+        original_value="c",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Roll back",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="barber_equipment_focus", default_value="g",
-        ui_section=UI_SECTION_BARBER, ui_label="Equipment focus", linked_to="slot6",
-        targets=(input_map_common_exact_names("DyeViewEquipmentFocusToggleRS"),),
+    _input_binding(
+        setting_id="barber_equipment_focus",
+        inputmap_common_names=("DyeViewEquipmentFocusToggleRS",),
+        original_value="g",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Equipment focus",
+        linked_setting_id="slot6",
     ),
-    _input_action_binding(
-        field="barber_equipment_condition", default_value="e",
-        ui_section=UI_SECTION_BARBER, ui_label="Equipment condition", linked_to="slot2",
-        targets=(input_map_common_exact_names("DyeViewEquipmentConditionSetRB"),),
+    _input_binding(
+        setting_id="barber_equipment_condition",
+        inputmap_common_names=("DyeViewEquipmentConditionSetRB",),
+        original_value="e",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Equipment condition",
+        linked_setting_id="slot2",
     ),
-    _input_action_binding(
-        field="barber_previous_option", default_value="q",
-        ui_section=UI_SECTION_BARBER, ui_label="Previous option", linked_to="slot1",
-        targets=(input_map_common_exact_names("DyeChangePreOption"),),
+    _input_binding(
+        setting_id="barber_previous_option",
+        inputmap_common_names=("DyeChangePreOption",),
+        original_value="q",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Previous option",
+        linked_setting_id="slot1",
     ),
-    _input_action_binding(
-        field="barber_next_option", default_value="e",
-        ui_section=UI_SECTION_BARBER, ui_label="Next option", linked_to="slot2",
-        targets=(input_map_common_exact_names("DyeChangeNextOption"),),
+    _input_binding(
+        setting_id="barber_next_option",
+        inputmap_common_names=("DyeChangeNextOption",),
+        original_value="e",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Next option",
+        linked_setting_id="slot2",
     ),
-    _input_action_binding(
-        field="barber_rotation", default_value="shift",
-        ui_section=UI_SECTION_BARBER, ui_label="Character rotation modifier", linked_to="",
-        targets=(input_map_common_exact_names("DyeEnableCharacterRotation"),),
+    _input_binding(
+        setting_id="barber_rotation",
+        inputmap_common_names=("DyeEnableCharacterRotation",),
+        original_value="shift",
+        ui_section=UI_SECTION_BARBER,
+        ui_label="Character rotation modifier",
+        linked_setting_id="",
     ),
 )

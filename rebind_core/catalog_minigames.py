@@ -1,8 +1,14 @@
 """Minigame bindings."""
 
 from ._catalog_common import (
-    BindingSpec,
+    KEY_UNIQUENESS_GROUP_ARM_WRESTLING,
+    KEY_UNIQUENESS_GROUP_CARDS,
+    KEY_UNIQUENESS_GROUP_MILKING_COW,
     KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,
+    _input_binding,
+)
+from .types import RebindDefinition
+from .ui_sections import (
     UI_SECTION_ARM_WRESTLING,
     UI_SECTION_CARD_MINIGAMES,
     UI_SECTION_CLAW_MACHINE,
@@ -10,197 +16,267 @@ from ._catalog_common import (
     UI_SECTION_GENERAL_MINIGAMES,
     UI_SECTION_MILKING_COW,
     UI_SECTION_PINBALL,
-    _input_action_binding,
-    input_map_common_exact_names,
-    input_map_exact_names,
 )
 
 
-MINIGAME_BINDINGS: tuple[BindingSpec, ...] = (
-    _input_action_binding(
-        field="minigame_start", default_value="e",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Start / Bet", linked_to="",
-        targets=(input_map_common_exact_names(
-            "MiniGameInput_APress", "MiniGameInput_ARelease",
-            "CardMiniGameButtonA", "CardMiniGameButtonAPress", "CardMiniGameButtonA2",
-        ),),
+MINIGAME_BINDINGS: tuple[RebindDefinition, ...] = (
+    _input_binding(
+        setting_id="minigame_start",
+        inputmap_common_names=(
+            "MiniGameInput_APress",
+            "MiniGameInput_ARelease",
+            "CardMiniGameButtonA",
+            "CardMiniGameButtonAPress",
+            "CardMiniGameButtonA2",
+        ),
+        original_value="e",
         allow_movement_keys=True,
-    ),
-    _input_action_binding(
-        field="minigame_instructions", default_value="z",
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_CARDS,
         ui_section=UI_SECTION_GENERAL_MINIGAMES,
-        ui_label="Instructions / card combinations", linked_to="",
-        targets=(input_map_common_exact_names("CardCombinationPress2"),),
-        allow_movement_keys=True,
+        ui_label="Start / Bet",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="minigame_leaderboard", default_value="x",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Leaderboard / scores", linked_to="",
-        targets=(input_map_common_exact_names("MiniGameOpenLeaderboard"),),
+    _input_binding(
+        setting_id="minigame_instructions",
+        inputmap_common_names=("CardCombinationPress2",),
+        original_value="z",
         allow_movement_keys=True,
+        ui_section=UI_SECTION_GENERAL_MINIGAMES,
+        ui_label="Instructions / card combinations",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="minigame_cancel", default_value="escape",
-        ui_section=UI_SECTION_GENERAL_MINIGAMES, ui_label="Cancel / Stop", linked_to="",
-        targets=(input_map_common_exact_names("FishingEndButton", "MilkingCowEndButton"),),
+    _input_binding(
+        setting_id="minigame_leaderboard",
+        inputmap_common_names=("MiniGameOpenLeaderboard",),
+        original_value="x",
         allow_movement_keys=True,
+        ui_section=UI_SECTION_GENERAL_MINIGAMES,
+        ui_label="Leaderboard / scores",
+        linked_setting_id="",
+    ),
+    _input_binding(
+        setting_id="minigame_cancel",
+        inputmap_common_names=("FishingEndButton", "MilkingCowEndButton"),
+        original_value="escape",
+        allow_movement_keys=True,
+        ui_section=UI_SECTION_GENERAL_MINIGAMES,
+        ui_label="Cancel / Stop",
+        linked_setting_id="",
     ),
 
     # Milking cow
-    _input_action_binding(
-        field="milking_left", default_value="z",
-        ui_section=UI_SECTION_MILKING_COW, ui_label="Left", linked_to="menu_left2",
-        targets=(input_map_common_exact_names("MilkingCowLTDownOnce", "MilkingCowLTRelease"),),
+    _input_binding(
+        setting_id="milking_left",
+        inputmap_common_names=("MilkingCowLTDownOnce", "MilkingCowLTRelease"),
+        original_value="z",
         allow_movement_keys=True,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_MILKING_COW,
+        ui_section=UI_SECTION_MILKING_COW,
+        ui_label="Left",
+        linked_setting_id="menu_left2",
     ),
-    _input_action_binding(
-        field="milking_right", default_value="c",
-        ui_section=UI_SECTION_MILKING_COW, ui_label="Right", linked_to="menu_right2",
-        targets=(input_map_common_exact_names("MilkingCowRTDownOnce", "MilkingCowRTRelease"),),
+    _input_binding(
+        setting_id="milking_right",
+        inputmap_common_names=("MilkingCowRTDownOnce", "MilkingCowRTRelease"),
+        original_value="c",
         allow_movement_keys=True,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_MILKING_COW,
+        ui_section=UI_SECTION_MILKING_COW,
+        ui_label="Right",
+        linked_setting_id="menu_right2",
     ),
 
     # Pinball
-    _input_action_binding(
-        field="pinball_left", default_value="z",
-        ui_section=UI_SECTION_PINBALL, ui_label="Left flipper — Key 1", linked_to="menu_left2",
-        targets=(
-            input_map_common_exact_names("GimmickInput_PinballLeftDownOnce", "GimmickInput_PinballLeftRelease"),
-        ),
+    _input_binding(
+        setting_id="pinball_left",
+        inputmap_common_names=("GimmickInput_PinballLeftDownOnce", "GimmickInput_PinballLeftRelease"),
+        original_value="z",
         allow_movement_keys=True,
+        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
+        ui_section=UI_SECTION_PINBALL,
+        ui_label="Left flipper — Key 1",
+        linked_setting_id="menu_left2",
         alternative_group="Left flipper",
-        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
     ),
-    _input_action_binding(
-        field="pinball_left_key2", default_value="mouseL",
-        ui_section=UI_SECTION_PINBALL, ui_label="Left flipper — Key 2", linked_to="",
-        targets=(input_map_common_exact_names(
-            "GimmickInput_PinballLeftDownOnce", "GimmickInput_PinballLeftRelease",
-        ),),
+    _input_binding(
+        setting_id="pinball_left_key2",
+        inputmap_common_names=("GimmickInput_PinballLeftDownOnce", "GimmickInput_PinballLeftRelease"),
+        original_value="mouseL",
         allow_movement_keys=True,
+        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
+        ui_section=UI_SECTION_PINBALL,
+        ui_label="Left flipper — Key 2",
+        linked_setting_id="",
         alternative_group="Left flipper",
-        disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
     ),
-    _input_action_binding(
-        field="pinball_right", default_value="/",
-        ui_section=UI_SECTION_PINBALL, ui_label="Right flipper — Key 1", linked_to="",
-        targets=(
-            input_map_common_exact_names("GimmickInput_PinballRightDownOnce", "GimmickInput_PinballRightRelease"),
-        ),
+    _input_binding(
+        setting_id="pinball_right",
+        inputmap_common_names=("GimmickInput_PinballRightDownOnce", "GimmickInput_PinballRightRelease"),
+        original_value="/",
         allow_movement_keys=True,
-        alternative_group="Right flipper",
         disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
+        ui_section=UI_SECTION_PINBALL,
+        ui_label="Right flipper — Key 1",
+        linked_setting_id="",
+        alternative_group="Right flipper",
     ),
-    _input_action_binding(
-        field="pinball_right_key2", default_value="mouseR",
-        ui_section=UI_SECTION_PINBALL, ui_label="Right flipper — Key 2", linked_to="",
-        targets=(input_map_common_exact_names(
-            "GimmickInput_PinballRightDownOnce", "GimmickInput_PinballRightRelease",
-        ),),
+    _input_binding(
+        setting_id="pinball_right_key2",
+        inputmap_common_names=("GimmickInput_PinballRightDownOnce", "GimmickInput_PinballRightRelease"),
+        original_value="mouseR",
         allow_movement_keys=True,
-        alternative_group="Right flipper",
         disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
+        ui_section=UI_SECTION_PINBALL,
+        ui_label="Right flipper — Key 2",
+        linked_setting_id="",
+        alternative_group="Right flipper",
     ),
-    _input_action_binding(
-        field="pinball_launch", default_value="space",
-        ui_section=UI_SECTION_PINBALL, ui_label="Launch", linked_to="",
-        targets=(
-            input_map_common_exact_names("GimmickInput_PinballLauchDownOnce", "GimmickInput_PinballLauchRelease"),
-        ),
+    _input_binding(
+        setting_id="pinball_launch",
+        inputmap_common_names=("GimmickInput_PinballLauchDownOnce", "GimmickInput_PinballLauchRelease"),
+        original_value="space",
         allow_movement_keys=True,
         key_uniqueness_group=KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,
+        ui_section=UI_SECTION_PINBALL,
+        ui_label="Launch",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="claw_shake", default_value="x",
-        ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Shake", linked_to="",
-        targets=(input_map_common_exact_names("GimmickInput_PinballShakeDownOnce"),),
+    _input_binding(
+        setting_id="claw_shake",
+        inputmap_common_names=("GimmickInput_PinballShakeDownOnce",),
+        original_value="x",
         allow_movement_keys=True,
         disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
+        ui_section=UI_SECTION_CLAW_MACHINE,
+        ui_label="Shake",
+        linked_setting_id="",
     ),
 
     # Card minigames
-    _input_action_binding(
-        field="card_view_hand", default_value="q",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="View hand", linked_to="",
-        targets=(input_map_common_exact_names("CardMiniGamePressLB"),),
+    _input_binding(
+        setting_id="card_view_hand",
+        inputmap_common_names=("CardMiniGamePressLB",),
+        original_value="q",
         allow_movement_keys=True,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_CARDS,
+        ui_section=UI_SECTION_CARD_MINIGAMES,
+        ui_label="View hand",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="card_check", default_value="w",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Check", linked_to="",
-        targets=(input_map_common_exact_names("CardMiniGameButtonRB"),),
+    _input_binding(
+        setting_id="card_check",
+        inputmap_common_names=("CardMiniGameButtonRB",),
+        original_value="w",
         allow_movement_keys=True,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_CARDS,
+        ui_section=UI_SECTION_CARD_MINIGAMES,
+        ui_label="Check",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="card_all_in", default_value="d",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="All-in", linked_to="",
-        targets=(input_map_common_exact_names("CardMiniGameButtonRT"),),
+    _input_binding(
+        setting_id="card_all_in",
+        inputmap_common_names=("CardMiniGameButtonRT",),
+        original_value="d",
         allow_movement_keys=True,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_CARDS,
+        ui_section=UI_SECTION_CARD_MINIGAMES,
+        ui_label="All-in",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="card_half_raise", default_value="t",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Half-raise", linked_to="",
-        targets=(input_map_common_exact_names("CardMiniGameButtonX", "CardMiniGamePressLSRS"),),
+    _input_binding(
+        setting_id="card_half_raise",
+        inputmap_common_names=("CardMiniGameButtonX", "CardMiniGamePressLSRS"),
+        original_value="t",
         allow_movement_keys=True,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_CARDS,
+        ui_section=UI_SECTION_CARD_MINIGAMES,
+        ui_label="Half-raise",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="card_raise", default_value="space",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Raise", linked_to="",
-        targets=(input_map_common_exact_names("CardMiniGameButtonY", "CardMiniGameButtonYPress"),),
+    _input_binding(
+        setting_id="card_raise",
+        inputmap_common_names=("CardMiniGameButtonY", "CardMiniGameButtonYPress"),
+        original_value="space",
         allow_movement_keys=True,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_CARDS,
+        ui_section=UI_SECTION_CARD_MINIGAMES,
+        ui_label="Raise",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="card_fold", default_value="escape",
-        ui_section=UI_SECTION_CARD_MINIGAMES, ui_label="Fold", linked_to="",
-        targets=(input_map_common_exact_names("CardMiniGameButtonB", "CardMiniGameButtonB2"),),
+    _input_binding(
+        setting_id="card_fold",
+        inputmap_common_names=("CardMiniGameButtonB", "CardMiniGameButtonB2"),
+        original_value="escape",
         allow_movement_keys=True,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_CARDS,
+        ui_section=UI_SECTION_CARD_MINIGAMES,
+        ui_label="Fold",
+        linked_setting_id="",
     ),
 
     # Claw machine
-    _input_action_binding(
-        field="claw_a", default_value="1",
-        ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 1", linked_to="",
-        targets=(input_map_common_exact_names("ClawMachineMiniGameButtonA"),),
+    _input_binding(
+        setting_id="claw_a",
+        inputmap_common_names=("ClawMachineMiniGameButtonA",),
+        original_value="1",
         allow_movement_keys=True,
         disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
+        ui_section=UI_SECTION_CLAW_MACHINE,
+        ui_label="Bet amount 1",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="claw_x", default_value="2",
-        ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 2", linked_to="",
-        targets=(input_map_common_exact_names("ClawMachineMiniGameButtonX"),),
+    _input_binding(
+        setting_id="claw_x",
+        inputmap_common_names=("ClawMachineMiniGameButtonX",),
+        original_value="2",
         allow_movement_keys=True,
         disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
+        ui_section=UI_SECTION_CLAW_MACHINE,
+        ui_label="Bet amount 2",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="claw_y", default_value="3",
-        ui_section=UI_SECTION_CLAW_MACHINE, ui_label="Bet amount 3", linked_to="",
-        targets=(input_map_common_exact_names("ClawMachineMiniGameButtonY"),),
+    _input_binding(
+        setting_id="claw_y",
+        inputmap_common_names=("ClawMachineMiniGameButtonY",),
+        original_value="3",
         allow_movement_keys=True,
         disjoint_from_key_groups=(KEY_UNIQUENESS_GROUP_PINBALL_CLAW_LAUNCH,),
+        ui_section=UI_SECTION_CLAW_MACHINE,
+        ui_label="Bet amount 3",
+        linked_setting_id="",
     ),
 
     # Arm wrestling
-    _input_action_binding(
-        field="arm_wrestling_strength", default_value="e",
-        ui_section=UI_SECTION_ARM_WRESTLING, ui_label="Increase strength", linked_to="",
-        targets=(
-            input_map_exact_names("Key_MiniGame_X", "Key_MiniGame_Press_X", "Key_MiniGame_Release_X"),
-            input_map_common_exact_names("ArmWrestlingIncreaseStrength"),
-        ),
+    _input_binding(
+        setting_id="arm_wrestling_strength",
+        inputmap_names=("Key_MiniGame_X", "Key_MiniGame_Press_X", "Key_MiniGame_Release_X"),
+        inputmap_common_names=("ArmWrestlingIncreaseStrength",),
+        original_value="e",
         allow_movement_keys=True,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_ARM_WRESTLING,
+        ui_section=UI_SECTION_ARM_WRESTLING,
+        ui_label="Increase strength",
+        linked_setting_id="",
     ),
-    _input_action_binding(
-        field="arm_wrestling_qte", default_value="r",
-        ui_section=UI_SECTION_ARM_WRESTLING, ui_label="Quick-time action", linked_to="",
-        targets=(input_map_common_exact_names("ArmWrestling_QTEPadADown"),),
+    _input_binding(
+        setting_id="arm_wrestling_qte",
+        inputmap_common_names=("ArmWrestling_QTEPadADown",),
+        original_value="r",
         allow_movement_keys=True,
+        key_uniqueness_group=KEY_UNIQUENESS_GROUP_ARM_WRESTLING,
+        ui_section=UI_SECTION_ARM_WRESTLING,
+        ui_label="Quick-time action",
+        linked_setting_id="",
     ),
 
     # Fishing
-    _input_action_binding(
-        field="fishing_reel", default_value="space",
-        ui_section=UI_SECTION_FISHING, ui_label="Reel", linked_to="",
-        targets=(input_map_common_exact_names("FishingReelPress"),),
+    _input_binding(
+        setting_id="fishing_reel",
+        inputmap_common_names=("FishingReelPress",),
+        original_value="space",
         allow_movement_keys=True,
+        ui_section=UI_SECTION_FISHING,
+        ui_label="Reel",
+        linked_setting_id="",
     ),
 )

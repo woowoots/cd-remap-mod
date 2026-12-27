@@ -1,13 +1,17 @@
 import os
+import re
 import unittest
+from itertools import combinations
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from rebind_core import models as legacy_models
+from rebind_core._catalog_common import _input_binding
 from rebind_core.engine import generate_rebind_outputs
-from rebind_core.rule_catalog import BINDINGS, BINDING_RULE_SPECS, DEFAULTS, UI_SECTION_HOUSING
-from rebind_core.types import BindingSpec, InputTarget, RebindConfig, SourceFile, TagSelector, ValidationType
-from rebind_core.parser import get_customizable_keys
+from rebind_core.rule_catalog import BINDINGS, DEFAULTS
+from rebind_core.types import RebindConfig, ReplacementMode, RuleGroup, SourceFile, ValidationType
+from rebind_core.ui_sections import UI_SECTION_HOUSING
+from rebind_core.parser import MissingCustomizeSectionError, get_customizable_keys, patch_allow_customize
 from rebind_core.patterns import INPUT_BLOCK_RE, NAME_ATTR_RE
 from rebind_core.transformer import TAG_RE, _attr_value, process_text
 from rebind_core.validation import validate_values
@@ -16,31 +20,144 @@ from test_support import ROOT, SOURCES, input_block
 
 
 class ContextBindingTests(unittest.TestCase):
-    def test_models_compatibility_exports(self) -> None:
-        self.assertIs(legacy_models.DEFAULTS, DEFAULTS)
-        self.assertIs(BINDING_RULE_SPECS, BINDINGS)
-        self.assertIs(legacy_models.KEY_RULE_SPECS, BINDINGS)
-        self.assertEqual(legacy_models.SECTION_HOUSING, UI_SECTION_HOUSING)
-        self.assertIs(legacy_models.RuleSpec, BindingSpec)
-        self.assertIs(legacy_models.RuleTarget, InputTarget)
-        self.assertIs(legacy_models.RuleSelector, TagSelector)
-        self.assertTrue(legacy_models.input_map(ignore=True).ignore)
-        self.assertIs(legacy_models.RebindConfig, RebindConfig)
-        self.assertIs(legacy_models.SourceFile, SourceFile)
+    def test_menu_navigation_takes_precedence_on_overlapping_targets(self) -> None:
+        text = '<Input Name="Key_HousingCameraMoveQ"><Keyboard Key="q"/></>'
+        values = RebindConfig(DEFAULTS | {"menu_left": "b", "slot1": "v"})
+        self.assertIn('Key="b"', process_text(text, values, SourceFile.INPUTMAP))
+
+    def test_axiom_delay_changes_any_original_time_only_for_keyboard(self) -> None:
+        text = (
+            '<Input Name="Key_Skill_11_Start">'
+            '<KeyboardMouse Key="tab" Time="3.5"/>'
+            '<GamePad Key="buttonLS" Time="3.5"/>'
+            '</>'
+        )
+        values = RebindConfig(DEFAULTS | {"axiom_force_hold_delay": "0.7"})
+        output = process_text(text, values, SourceFile.INPUTMAP)
+        self.assertIn('<KeyboardMouse Key="tab" Time="0.7"/>', output)
+        self.assertIn('<GamePad Key="buttonLS" Time="3.5"/>', output)
+
+    def test_enter_game_handles_inputs_with_different_original_keys(self) -> None:
+        text = (
+            '<Input Name="ContinueTitleView2"><KeyboardMouse Key="a"/></>'
+            '<Input Name="StartGameOffLineMode2"><KeyboardMouse Key="e"/></>'
+        )
+        values = RebindConfig(DEFAULTS | {"enter_game": "f2"})
+        output = process_text(text, values, SourceFile.INPUTMAP_COMMON)
+        self.assertEqual(output.count('<KeyboardMouse Key="f2"/>'), 2)
+
+    def test_exact_input_names_do_not_match_substrings_or_other_files(self) -> None:
+        values = RebindConfig(DEFAULTS | {"photo_capture": "f2"})
+        exact = '<Input Name="PhotoModeCapture"><KeyboardMouse Key="r"/></>'
+        longer = '<Input Name="PhotoModeCaptureExtra"><KeyboardMouse Key="r"/></>'
+        self.assertIn('Key="f2"', process_text(exact, values, SourceFile.INPUTMAP_COMMON))
+        self.assertIn('Key="r"', process_text(longer, values, SourceFile.INPUTMAP_COMMON))
+        self.assertIn('Key="r"', process_text(exact, values, SourceFile.INPUTMAP))
+
+    def test_input_helper_preserves_explicit_matching_and_combo_validation(self) -> None:
+        spec = _input_binding(
+            setting_id="example", original_value="ctrl z",
+            ui_section=UI_SECTION_HOUSING, ui_label="Example", linked_setting_id="",
+            inputmap_names=("ExampleAction",),
+            device_types=("Keyboard",), replacement_mode=ReplacementMode.REPLACE_EXACT_VALUE,
+            validation=ValidationType.KEY_COMBO,
+        )
+        text = (
+            '<Input Name="ExampleAction">'
+            '<Keyboard Key="ctrl z"/>'
+            '<Keyboard Key="ctrl  z"/>'
+            '<KeyboardMouse Key="ctrl z"/>'
+            '<GamePad Key="ctrl z"/>'
+            '</>'
+        )
+        with patch("rebind_core.transformer._BINDINGS_BY_SOURCE", {
+            SourceFile.INPUTMAP: (spec,),
+        }):
+            output = process_text(text, RebindConfig({"example": "shift j"}), SourceFile.INPUTMAP)
+        self.assertIn('<Keyboard Key="shift j"/>', output)
+        self.assertIn('<Keyboard Key="ctrl  z"/>', output)
+        self.assertIn('<KeyboardMouse Key="ctrl z"/>', output)
+        self.assertIn('<GamePad Key="ctrl z"/>', output)
+
+        with patch("rebind_core.validation.BINDINGS", (spec,)):
+            self.assertTrue(validate_values({"example": "shift j"}, ["j", "shift"])[0])
+            self.assertFalse(validate_values({"example": "shift"}, ["j", "shift"])[0])
+
+    def test_replacement_modes_select_and_replace_values(self) -> None:
+        text = (
+            '<Input Name="ExampleAction">'
+            '<Keyboard Key="r"/><Keyboard Key="ctrl r"/><Keyboard Key="x"/>'
+            '</>'
+        )
+        expected = {
+            (RuleGroup.GENERAL, ReplacementMode.REPLACE_KEY): ('f', 'ctrl f', 'x'),
+            (RuleGroup.SPECIFIC, ReplacementMode.REPLACE_KEY): ('f', 'ctrl f', 'x'),
+            (RuleGroup.SPECIFIC, ReplacementMode.REPLACE_EXACT_VALUE): ('f', 'ctrl r', 'x'),
+            (RuleGroup.SPECIFIC, ReplacementMode.REPLACE_WITHOUT_MATCHING_ORIGINAL): ('f', 'f', 'f'),
+        }
+        for (group, mode), keys in expected.items():
+            with self.subTest(group=group, mode=mode):
+                spec = _input_binding(
+                    setting_id="example", original_value="r",
+                    inputmap_names=("ExampleAction",), device_types=("Keyboard",),
+                    replacement_mode=mode, rule_group=group, ui_section=UI_SECTION_HOUSING,
+                    ui_label="Example", linked_setting_id="",
+                )
+                with patch("rebind_core.transformer._BINDINGS_BY_SOURCE", {
+                    SourceFile.INPUTMAP: (spec,),
+                }):
+                    output = process_text(text, RebindConfig({"example": "f"}), SourceFile.INPUTMAP)
+                self.assertEqual(
+                    output,
+                    '<Input Name="ExampleAction">'
+                    + ''.join(f'<Keyboard Key="{key}"/>' for key in keys)
+                    + '</>',
+                )
+
+    def test_general_swaps_are_simultaneous_and_specific_rules_override(self) -> None:
+        def binding(setting_id: str, original: str, group: RuleGroup):
+            return _input_binding(
+                setting_id=setting_id, original_value=original,
+                inputmap_names=("ExampleAction",), device_types=("Keyboard",),
+                rule_group=group, ui_section=UI_SECTION_HOUSING,
+                ui_label=setting_id, linked_setting_id="",
+            )
+
+        rules = (
+            binding("specific", "w", RuleGroup.SPECIFIC),
+            binding("up", "w", RuleGroup.GENERAL),
+            binding("down", "s", RuleGroup.GENERAL),
+        )
+        text = '<Input Name="ExampleAction"><Keyboard Key="w s"/><Keyboard Key="s"/></>'
+        with patch("rebind_core.transformer._BINDINGS_BY_SOURCE", {SourceFile.INPUTMAP: rules}):
+            output = process_text(
+                text, RebindConfig({"specific": "f2", "up": "s", "down": "w"}), SourceFile.INPUTMAP,
+            )
+        self.assertEqual(output, '<Input Name="ExampleAction"><Keyboard Key="f2 w"/><Keyboard Key="w"/></>')
+
+    def test_general_rules_reject_whole_value_replacement(self) -> None:
+        with self.assertRaisesRegex(ValueError, "general rules must use REPLACE_KEY"):
+            _input_binding(
+                setting_id="example", original_value="r", ui_section=UI_SECTION_HOUSING,
+                ui_label="Example", linked_setting_id="", rule_group=RuleGroup.GENERAL,
+                replacement_mode=ReplacementMode.REPLACE_WITHOUT_MATCHING_ORIGINAL,
+            )
 
     def test_rule_defaults_are_declared_on_each_spec(self) -> None:
-        self.assertEqual({spec.field for spec in BINDINGS}, set(DEFAULTS))
-        self.assertEqual(len(BINDINGS), len({spec.field for spec in BINDINGS}))
+        self.assertEqual({spec.setting_id for spec in BINDINGS}, set(DEFAULTS))
+        self.assertEqual(len(BINDINGS), len({spec.setting_id for spec in BINDINGS}))
         self.assertEqual(
             DEFAULTS,
-            {binding.field: binding.default_value for binding in BINDINGS},
+            {binding.setting_id: binding.default_value for binding in BINDINGS},
         )
         for spec in BINDINGS:
-            with self.subTest(field=spec.field):
-                self.assertEqual(spec.default_value, DEFAULTS[spec.field])
-                sources = [target.source_file for target in spec.targets]
-                self.assertEqual(len(sources), len(set(sources)))
-                self.assertFalse(any(target.ignore for target in spec.targets))
+            with self.subTest(field=spec.setting_id):
+                self.assertEqual(spec.default_value, DEFAULTS[spec.setting_id])
+                self.assertTrue(
+                    spec.all_inputmap_names or spec.inputmap_names or spec.inputmap_names_containing
+                    or spec.all_inputmap_common_names or spec.inputmap_common_names
+                    or spec.inputmap_common_names_containing
+                )
 
     def test_context_rules_match_real_keyboard_bindings(self) -> None:
         source_text = {
@@ -48,30 +165,33 @@ class ContextBindingTests(unittest.TestCase):
             for source in SourceFile
         }
         for spec in BINDINGS:
-            for target in spec.targets:
-                for name in target.exact_input_names:
-                    with self.subTest(field=spec.field, source=target.source_file, name=name):
-                        body = input_block(source_text[target.source_file], name)
+            for source, names in (
+                (SourceFile.INPUTMAP, spec.inputmap_names),
+                (SourceFile.INPUTMAP_COMMON, spec.inputmap_common_names),
+            ):
+                for name in names or ():
+                    with self.subTest(field=spec.setting_id, source=source, name=name):
+                        body = input_block(source_text[source], name)
                         tags = [
                             tag for tag in TAG_RE.finditer(body)
-                            if tag.group(1) in (spec.selector.tags or (spec.selector.tag,))
+                            if tag.group(1) in spec.device_types
                         ]
                         if spec.validation == ValidationType.KEY_COMBO:
-                            if spec.selector.token_values:
+                            if spec.replacement_mode == ReplacementMode.REPLACE_KEY:
                                 source_tokens = {
                                     token
                                     for tag in tags
                                     for token in (_attr_value(tag.group(0), "Key") or "").split()
                                 }
-                                self.assertTrue(set(spec.selector.values).issubset(source_tokens))
+                                self.assertIn(spec.original_value, source_tokens)
                             else:
                                 self.assertTrue(any(
-                                    _attr_value(tag.group(0), "Key") in spec.selector.values
+                                    _attr_value(tag.group(0), "Key") == spec.original_value
                                     for tag in tags
                                 ))
                         else:
                             self.assertTrue(any(
-                                DEFAULTS[spec.field] in (_attr_value(tag.group(0), "Key") or "").split()
+                                DEFAULTS[spec.setting_id] in (_attr_value(tag.group(0), "Key") or "").split()
                                 for tag in tags
                             ))
 
@@ -81,7 +201,7 @@ class ContextBindingTests(unittest.TestCase):
             "up": "i", "menu_left": "b", "menu_right": "n",
             "slot1": "v", "slot2": "x", "menu_left2": "m",
             "housing_rotate_left": "b", "housing_rotate_right": "n",
-            "ui_details": "f2", "milking_left": "m", "pinball_left": "m",
+            "slot7": "f2", "milking_left": "m", "pinball_left": "m",
         })
         inputmap, common = generate_rebind_outputs(
             str(SOURCES / "inputmap.xml"), str(SOURCES / "inputmap_common.xml"), values
@@ -144,6 +264,51 @@ class ContextBindingTests(unittest.TestCase):
         valid, message = validate_values(values, keys)
         self.assertFalse(valid)
         self.assertIn("movement", message)
+
+    def test_requested_categories_require_unique_keys(self) -> None:
+        keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
+        groups = (
+            ("Card", (
+                "minigame_start", "card_view_hand", "card_check", "card_all_in",
+                "card_half_raise", "card_raise", "card_fold",
+            )),
+            ("Arm wrestling", ("arm_wrestling_strength", "arm_wrestling_qte")),
+            ("Milking cow", ("milking_left", "milking_right")),
+            ("Photo Mode", (
+                "photo_precision_move", "photo_hide_ui", "photo_toggle_options", "photo_capture",
+                "photo_fov_up", "photo_fov_down", "photo_previous_option", "photo_next_option",
+            )),
+        )
+        self.assertTrue(validate_values(DEFAULTS.copy(), keys)[0])
+        for label, fields in groups:
+            for first, second in combinations(fields, 2):
+                with self.subTest(group=label, first=first, second=second):
+                    values = DEFAULTS.copy()
+                    values[first] = values[second]
+                    valid, message = validate_values(values, keys)
+                    self.assertFalse(valid)
+                    self.assertIn(label, message)
+                    self.assertIn(first, message)
+                    self.assertIn(second, message)
+
+    def test_photo_keys_cannot_overlap_movement_and_other_categories_remain_independent(self) -> None:
+        keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
+        values = DEFAULTS.copy()
+        values["photo_capture"] = values["up"]
+        valid, message = validate_values(values, keys)
+        self.assertFalse(valid)
+        self.assertIn("movement", message)
+
+        values = DEFAULTS.copy()
+        values.update({
+            "card_view_hand": "f2", "arm_wrestling_strength": "f2",
+            "milking_left": "f2", "photo_capture": "f2",
+            "housing_wall": "f3", "housing_roof": "f3",
+            "barber_guide_left": "f4", "barber_guide_right": "f4",
+            "trade_move_all": "f5", "trade_filter": "f5",
+        })
+        valid, message = validate_values(values, keys)
+        self.assertTrue(valid, message)
 
     def test_shared_launch_must_differ_from_pinball_and_claw_controls(self) -> None:
         keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
@@ -267,12 +432,25 @@ class ContextBindingTests(unittest.TestCase):
                 with self.subTest(field=field, movement=movement):
                     values = DEFAULTS.copy()
                     values[field] = values[movement]
+                    group = next(spec.key_uniqueness_group for spec in BINDINGS if spec.setting_id == field)
+                    if group:
+                        for spec in BINDINGS:
+                            if (spec.key_uniqueness_group == group and spec.setting_id != field
+                                    and values[spec.setting_id] == values[field]):
+                                values[spec.setting_id] = "f12"
                     valid, message = validate_values(values, keys)
                     self.assertTrue(valid, message)
 
         values = DEFAULTS.copy()
         values["up"] = "i"
         values.update({field: "i" for field in fields})
+        used_groups: dict[str, int] = {}
+        for spec in BINDINGS:
+            if spec.setting_id in fields and spec.key_uniqueness_group:
+                count = used_groups.get(spec.key_uniqueness_group, 0)
+                if count:
+                    values[spec.setting_id] = f"f{count}"
+                used_groups[spec.key_uniqueness_group] = count + 1
         values["pinball_launch"] = "b"
         valid, message = validate_values(values, keys)
         self.assertTrue(valid, message)
@@ -284,18 +462,21 @@ class ContextBindingTests(unittest.TestCase):
             for source in SourceFile
         }
         for spec in BINDINGS:
-            if spec.field not in fields:
+            if spec.setting_id not in fields:
                 continue
-            for target in spec.targets:
-                text = inputmap if target.source_file == SourceFile.INPUTMAP else common
-                for name in target.exact_input_names:
-                    with self.subTest(field=spec.field, input=name):
+            for source, names in (
+                (SourceFile.INPUTMAP, spec.inputmap_names),
+                (SourceFile.INPUTMAP_COMMON, spec.inputmap_common_names),
+            ):
+                text = inputmap if source == SourceFile.INPUTMAP else common
+                for name in names or ():
+                    with self.subTest(field=spec.setting_id, input=name):
                         result = input_block(text, name)
-                        self.assertIn(f'Key="{values[spec.field]}"', result)
+                        self.assertIn(f'Key="{values[spec.setting_id]}"', result)
                         self.assertEqual(
                             [tag.group(0) for tag in TAG_RE.finditer(result)
                              if tag.group(1) == "GamePad"],
-                            [tag.group(0) for tag in TAG_RE.finditer(input_block(sources[target.source_file], name))
+                            [tag.group(0) for tag in TAG_RE.finditer(input_block(sources[source], name))
                              if tag.group(1) == "GamePad"],
                         )
         self.assertIn('Key="i"', input_block(inputmap, "MoveUp"))
@@ -391,8 +572,8 @@ class ContextBindingTests(unittest.TestCase):
             "remote_precision_key2": "mouseX2",
             "remote_pull": "f2",
             "remote_push": "f3",
-            "remote_rotation_x": "alt mouseM",
-            "remote_rotation_y": "f4",
+            "remote_rotation_x": "alt mouseWheel",
+            "remote_rotation_y": "mouseWheel",
         })
         available = get_customizable_keys(
             (SOURCES / "inputmap.xml").read_text(encoding="utf-8")
@@ -407,12 +588,48 @@ class ContextBindingTests(unittest.TestCase):
         self.assertIn('Key="f2"', input_block(inputmap, "RemoteCatch_ControlPosition_Pull"))
         self.assertIn('Key="f3"', input_block(inputmap, "RemoteCatch_ControlPosition_Push"))
         rotation = input_block(inputmap, "RemoteCatch_ControlRotation_UI")
-        self.assertIn('Key="alt mouseM"', rotation)
-        self.assertIn('Key="f4"', rotation)
+        self.assertIn('Key="alt mouseWheel"', rotation)
+        self.assertIn('Key="mouseWheel"', rotation)
         self.assertIn('Key="mouseDelta"', input_block(inputmap, "RemoteCatch_ControlPosition"))
         aim = input_block(inputmap, "Key_Climb_Aim")
         self.assertIn('Name="OverrideKey1" Key="ctrl"', aim)
         self.assertIn('Name="OverrideKey2" Key="mouseX1"', aim)
+
+    def test_remote_rotation_requires_fixed_wheel_and_valid_modifier(self) -> None:
+        source = (SOURCES / "inputmap.xml").read_text(encoding="utf-8")
+        allowed = get_customizable_keys(source)
+        self.assertIn("shift", allowed)
+        self.assertNotIn("mouseWheel", allowed)
+        self.assertTrue(validate_values(DEFAULTS | {"remote_rotation_x": "f4 mouseWheel"}, allowed)[0])
+        for field, value in (
+            ("remote_rotation_x", "ctrl mouseM"),
+            ("remote_rotation_x", "not_a_key mouseWheel"),
+            ("remote_rotation_y", "f4"),
+        ):
+            with self.subTest(field=field, value=value):
+                self.assertFalse(validate_values(DEFAULTS | {field: value}, allowed)[0])
+
+    def test_shift_is_added_once_to_customizable_keys(self) -> None:
+        source = (SOURCES / "inputmap.xml").read_text(encoding="utf-8")
+        self.assertNotIn("shift", re.findall(r'\bshift\b', source.split("<AllowCustomizeInputKey>", 1)[1]
+                                            .split("</AllowCustomizeInputKey>", 1)[0]))
+        patched = patch_allow_customize(source)
+        self.assertIn("shift", get_customizable_keys(patched))
+        section = patched.split("<AllowCustomizeInputKey>", 1)[1].split("</AllowCustomizeInputKey>", 1)[0]
+        self.assertEqual(sum(row.split().count("shift") for row in re.findall(r'Key="([^"]*)"', section)), 1)
+        self.assertEqual(patch_allow_customize(patched), patched)
+        already_present = source.replace('Key="escape tab caps lshift', 'Key="shift escape tab caps lshift')
+        section = patch_allow_customize(already_present).split("<AllowCustomizeInputKey>", 1)[1]
+        section = section.split("</AllowCustomizeInputKey>", 1)[0]
+        self.assertEqual(sum(row.split().count("shift") for row in re.findall(r'Key="([^"]*)"', section)), 1)
+        with self.assertRaises(MissingCustomizeSectionError):
+            patch_allow_customize("<Option/>")
+
+    def test_shift_added_when_primary_customization_row_is_missing(self) -> None:
+        source = '<AllowCustomizeInputKey><KeyboardMouse Key="ctrl alt"/></AllowCustomizeInputKey>'
+        self.assertIn('Key="shift ctrl alt"', patch_allow_customize(source))
+        source = '<AllowCustomizeInputKey></AllowCustomizeInputKey>'
+        self.assertIn('<KeyboardMouse Key="shift"/>', patch_allow_customize(source))
 
     def test_remote_precision_alternatives_can_be_removed_individually(self) -> None:
         source = (SOURCES / "inputmap.xml").read_text(encoding="utf-8")
@@ -495,7 +712,7 @@ class ContextBindingTests(unittest.TestCase):
         values = DEFAULTS.copy()
         values.update({
             "up": "i", "right": "p",
-            "slot2": "j", "slot4": "l", "ui_details": "5",
+            "slot2": "j", "slot4": "l", "slot7": "5",
             "minigame_start": "f9", "arm_wrestling_strength": "f4",
             "minigame_instructions": "f5", "minigame_leaderboard": "f7",
             "card_view_hand": "f11", "card_half_raise": "f12",
@@ -552,7 +769,7 @@ class ContextBindingTests(unittest.TestCase):
     def test_details_guide_scissors_and_instructions_are_independent(self) -> None:
         values = DEFAULTS.copy()
         values.update({
-            "ui_details": "z", "menu_left2": "n", "barber_focus": "f3",
+            "slot7": "z", "menu_left2": "n", "barber_focus": "f3",
             "details_guide": "f2", "minigame_instructions": "5",
         })
         keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
@@ -583,7 +800,7 @@ class ContextBindingTests(unittest.TestCase):
     def test_menu_7_remaps_original_u_inputs_and_preserves_context_overrides(self) -> None:
         values = DEFAULTS.copy()
         values.update({
-            "slot1": "u", "ui_details": "f2",
+            "slot1": "u", "slot7": "f2",
             "housing_register": "f3", "barber_guide_left": "f4",
         })
         keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
@@ -618,7 +835,7 @@ class ContextBindingTests(unittest.TestCase):
         values["slot1"] = "f2"
         valid, message = validate_values(values, keys)
         self.assertFalse(valid)
-        self.assertIn("ui_details", message)
+        self.assertIn("slot7", message)
 
     def test_card_check_and_all_in_can_retain_original_movement_keys(self) -> None:
         values = DEFAULTS.copy()

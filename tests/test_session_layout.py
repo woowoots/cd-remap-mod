@@ -95,7 +95,7 @@ class SessionLayoutTests(UiTestCase):
         original_preset = preset.read_bytes()
         self.window.remember_layout_check.setChecked(True)
         self.window.entries["minigame_start"].clear()
-        self.window.entries["ui_details"].setText("5")
+        self.window.entries["slot7"].setText("5")
         self.window.link_checks["Pinball"].setChecked(False)
         self.window.entries["pinball_left"].clear()
         self.window.entries["cursor_toggle"].clear()
@@ -240,7 +240,7 @@ class SessionLayoutTests(UiTestCase):
         bindings["remote_precision"] = ["alt", "mouseX2"]
         links = {name: check.isChecked() for name, check in self.window.link_checks.items()}
         self.window.service.save_layout(str(path), bindings, links)
-        loaded, loaded_links, missing, _removed = self.window.service.load_layout(str(path))
+        loaded, loaded_links, missing, _removed, _reset = self.window.service.load_layout(str(path))
         self.assertEqual(missing, 0)
         self.window._apply_layout(loaded, loaded_links)
         self.assertEqual(self.window.entries["remote_precision"].text(), "alt")
@@ -251,10 +251,34 @@ class SessionLayoutTests(UiTestCase):
         with self.assertRaisesRegex(ValueError, "remote precision"):
             self.window.service.load_layout(str(path))
 
+    def test_incompatible_remote_rotation_keys_reset_when_layout_is_loaded(self) -> None:
+        path = Path(self.directory.name) / "old-rotation.json"
+        bindings = self.window._layout_bindings()
+        bindings["remote_rotation_x"] = ["alt", "mouseM"]
+        bindings["remote_rotation_y"] = "f4"
+        bindings["remote_pull"] = "f3"
+        links = {name: check.isChecked() for name, check in self.window.link_checks.items()}
+        self.window.service.save_layout(str(path), bindings, links)
+        original = path.read_bytes()
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
+            self.window._load_layout()
+        self.assertEqual(self.window.entries["remote_rotation_x"].text(), "ctrl")
+        self.assertEqual(self.window.combo_entries["remote_rotation_x"].text(), "mouseWheel")
+        self.assertEqual(self.window.entries["remote_rotation_y"].text(), "mouseWheel")
+        self.assertEqual(self.window.entries["remote_pull"].text(), "f3")
+        self.assertIn("2 fixed-key settings were reset", self.window.layout_status.text())
+        self.assertEqual(path.read_bytes(), original)
+        bindings["remote_rotation_x"] = ["f4", "mouseWheel"]
+        bindings["remote_rotation_y"] = "mouseWheel"
+        self.window.service.save_layout(str(path), bindings, links)
+        loaded, _links, _missing, _removed, reset = self.window.service.load_layout(str(path))
+        self.assertEqual(reset, 0)
+        self.assertEqual(loaded["remote_rotation_x"], ["f4", "mouseWheel"])
+
     def test_verified_bindings_and_references_survive_layout_round_trip(self) -> None:
         path = Path(self.directory.name) / "layout.json"
         values = {
-            "minigame_start": "f9", "ui_details": "5", "details_guide": "f2", "slot2": "j", "slot4": "l",
+            "minigame_start": "f9", "slot7": "5", "details_guide": "f2", "slot2": "j", "slot4": "l",
             "arm_wrestling_strength": "f4", "card_view_hand": "f11",
             "card_check": "9", "card_all_in": "tab", "card_half_raise": "f12",
             "card_raise": "2", "minigame_cancel": "f8",
@@ -265,6 +289,8 @@ class SessionLayoutTests(UiTestCase):
             self.window._save_layout()
         data = json.loads(path.read_text(encoding="utf-8"))
         self.assertFalse(set(self.window.reference_entries) & set(data["bindings"]))
+        self.assertEqual(data["bindings"]["slot7"], "5")
+        self.assertNotIn("ui_details", data["bindings"])
         self.window._reset_defaults()
         with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
             self.window._load_layout()
@@ -272,6 +298,22 @@ class SessionLayoutTests(UiTestCase):
             self.assertEqual(self.window.entries[field].text(), value)
         self.assertEqual(self.window.reference_entries["rock_paper_scissors"].text(), "5")
         self.assertEqual(self.window.reference_entries["card_call"].text(), "f9")
+
+    def test_pre_slot7_layout_is_rejected_without_changing_bindings(self) -> None:
+        path = Path(self.directory.name) / "pre-slot7-layout.json"
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
+            self.window._save_layout()
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["bindings"]["ui_details"] = data["bindings"].pop("slot7")
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.window.entries["slot7"].setText("f2")
+        before = self.window._binding_values()
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
+            with patch.object(QMessageBox, "warning") as warning:
+                self.window._load_layout()
+        warning.assert_called_once()
+        self.assertIn("Unrecognized layout entries: ui_details", self.window.layout_status.text())
+        self.assertEqual(self.window._binding_values(), before)
 
     def test_layout_round_trip_preserves_bindings_and_links(self) -> None:
         path = str(Path(self.directory.name) / "my-layout.json")
@@ -375,7 +417,7 @@ class SessionLayoutTests(UiTestCase):
 
     def test_older_layout_preserves_menu_7_and_initializes_details_guide(self) -> None:
         path = Path(self.directory.name) / "old-details-layout.json"
-        self.window.entries["ui_details"].setText("f2")
+        self.window.entries["slot7"].setText("f2")
         with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
             self.window._save_layout()
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -384,7 +426,7 @@ class SessionLayoutTests(UiTestCase):
         self.window._reset_defaults()
         with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
             self.window._load_layout()
-        self.assertEqual(self.window.entries["ui_details"].text(), "f2")
+        self.assertEqual(self.window.entries["slot7"].text(), "f2")
         self.assertEqual(self.window.reference_entries["rock_paper_scissors"].text(), "f2")
         self.assertEqual(self.window.entries["details_guide"].text(), "5")
         self.assertIn("1 missing settings initialized", self.window.layout_status.text())
@@ -397,7 +439,7 @@ class SessionLayoutTests(UiTestCase):
         del data["bindings"]["minigame_cancel"]
         data["bindings"].update({"fishing_end": "f1", "milking_end": "f2"})
         path.write_text(json.dumps(data), encoding="utf-8")
-        bindings, _links, missing, removed = self.window.service.load_layout(str(path))
+        bindings, _links, missing, removed, _reset = self.window.service.load_layout(str(path))
         self.assertEqual(bindings["minigame_cancel"], "escape")
         self.assertEqual(missing, 1)
         self.assertTrue(removed)

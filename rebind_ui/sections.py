@@ -5,8 +5,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QBoxLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 from rebind_core.types import ValidationType
+from rebind_core.ui_sections import UI_CONTEXT_SECTIONS
 
-from .service import UI_CONTEXT_SECTIONS
 from .ui_state import BindingField, BindingSection
 
 
@@ -182,6 +182,14 @@ def _append_rows(
                     "\nLeave this blank to use only the other alternative."
                 )
             entry.setToolTip(tooltip.strip())
+            fixed = bool(field["fixed_key"]) and (not is_combo or index == 1)
+            if fixed:
+                entry.setEnabled(False)
+                entry.setCursor(Qt.CursorShape.ArrowCursor)
+                entry.setToolTip("This key is fixed.")
+                if not is_combo:
+                    row.setProperty("editable", False)
+                    row.setCursor(Qt.CursorShape.ArrowCursor)
             if not index:
                 name.setBuddy(entry)
                 if field["reference_to"]:

@@ -9,7 +9,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QPoint, QTimer, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QCheckBox, QDialog, QFrame, QLabel, QMessageBox, QStyle, QStyleOptionFrame, QToolButton
-from rebind_core.rule_catalog import BINDINGS, DEFAULTS, UI_SECTION_HOUSING, UI_SECTION_PHOTO_MODE, UI_SECTION_REMOTE_CONTROL
+from rebind_core.rule_catalog import BINDINGS, DEFAULTS
+from rebind_core.ui_sections import UI_SECTION_HOUSING, UI_SECTION_PHOTO_MODE, UI_SECTION_REMOTE_CONTROL
 from rebind_ui.app import RebindWindow
 from rebind_ui.service import MINIGAME_UI_SUBGROUPS, UI_CONTEXT_SECTIONS, UI_SECTION_MINIGAMES, RebindService
 from rebind_ui.widgets import GeneratedDialog
@@ -28,13 +29,13 @@ class ContextBindingUiTests(UiTestCase):
 
         self.window.inputmap_path["input"].setText("")
         self.window._refresh_available_keys()
-        self.assertEqual(shown_keys(), {"w", "a", "s", "d"})
-        self.assertEqual(self.window.key_count.text(), "4 KEYS")
+        self.assertEqual(shown_keys(), {"w", "a", "s", "d", "shift"})
+        self.assertEqual(self.window.key_count.text(), "5 KEYS")
         self.assertIn("Select inputmap.xml", self.window.keys_notice.text())
 
         self.window.inputmap_path["input"].setText(str(SOURCES / "inputmap.xml"))
         self.window._refresh_available_keys()
-        self.assertTrue({"w", "a", "s", "d", "mouseX1", "pageup"} <= shown_keys())
+        self.assertTrue({"w", "a", "s", "d", "shift", "mouseX1", "pageup"} <= shown_keys())
         self.assertIn("usable keys loaded", self.window.keys_notice.text())
 
     def test_link_toggle_syncs_and_disables_only_linked_fields(self) -> None:
@@ -101,6 +102,44 @@ class ContextBindingUiTests(UiTestCase):
         self.window.entries["slot3"].setText("f8")
         self.assertEqual(self.window.entries["photo_capture"].text(), "f7")
         self.assertEqual(self.window.entries["photo_fov_up"].text(), "f6")
+
+    def test_photo_uniqueness_uses_linked_or_independent_values(self) -> None:
+        self.window.entries["menu_left"].setText("t")
+        self.assertEqual(self.window.entries["photo_fov_down"].text(), "t")
+        self.window._generate()
+        self.assertIn("Photo Mode controls must be unique", self.window.status_label.text())
+
+        self.window.link_checks[UI_SECTION_PHOTO_MODE].setChecked(False)
+        self.window.entries["photo_fov_down"].setText("v")
+        result = self.window.service.generate(
+            self.window._binding_values(),
+            str(SOURCES / "inputmap.xml"),
+            str(SOURCES / "inputmap_common.xml"),
+        )
+        self.assertTrue(result["ok"], result)
+
+    def test_milking_uniqueness_respects_menu_link_toggle(self) -> None:
+        check = self.window.link_checks["Milking cow"]
+        check.setChecked(False)
+        self.window.entries["milking_right"].setText(self.window.entries["milking_left"].text())
+        self.window._generate()
+        self.assertIn("Milking cow controls must be unique", self.window.status_label.text())
+
+        check.setChecked(True)
+        self.assertEqual(self.window.entries["milking_right"].text(), self.window.entries["menu_right2"].text())
+        result = self.window.service.generate(
+            self.window._binding_values(),
+            str(SOURCES / "inputmap.xml"),
+            str(SOURCES / "inputmap_common.xml"),
+        )
+        self.assertTrue(result["ok"], result)
+
+    def test_card_call_reference_uses_shared_start_for_uniqueness(self) -> None:
+        self.window.entries["minigame_start"].setText("f2")
+        self.window.entries["card_raise"].setText("f2")
+        self.assertEqual(self.window.reference_entries["card_call"].text(), "f2")
+        self.window._generate()
+        self.assertIn("Card controls must be unique", self.window.status_label.text())
 
     def test_success_popup_preserves_scroll_and_writes_files(self) -> None:
         self.window.show()
@@ -295,6 +334,21 @@ class ContextBindingUiTests(UiTestCase):
         self.assertEqual(self.window.entries["remote_precision"].text(), DEFAULTS["remote_precision"])
         self.assertEqual(self.window.entries["remote_precision_key2"].text(), DEFAULTS["remote_precision_key2"])
         self.assertEqual(self.window.entries["remote_pull"].text(), DEFAULTS["remote_pull"])
+
+    def test_remote_rotation_wheel_is_fixed(self) -> None:
+        modifier = self.window.entries["remote_rotation_x"]
+        wheel_x = self.window.combo_entries["remote_rotation_x"]
+        wheel_y = self.window.entries["remote_rotation_y"]
+        self.assertTrue(modifier.isEnabled())
+        self.assertFalse(wheel_x.isEnabled())
+        self.assertFalse(wheel_y.isEnabled())
+        self.window._begin_edit(wheel_x)
+        self.assertIsNone(self.window._active_entry)
+        self.window._begin_edit(wheel_y)
+        self.assertIsNone(self.window._active_entry)
+        self.window._begin_edit(modifier)
+        self.assertIs(self.window._active_entry, modifier)
+        self.window._finish_edit()
 
     def test_category_reset_aligns_with_checkbox_or_description(self) -> None:
         self.window.show()
@@ -670,6 +724,10 @@ class ContextBindingUiTests(UiTestCase):
     def test_context_and_minigame_section_order(self) -> None:
         sections = self.window.service.get_initial_state()["sections"]
         titles = [section["title"] for section in sections]
+        self.assertEqual(titles[:7], [
+            "Movement keys", "Menu navigation", "Menu navigation 2", "Menu action keys",
+            "Enter game", "Axiom Force", "Cursor",
+        ])
         axiom = titles.index("Axiom Force")
         self.assertEqual(titles[axiom - 1], "Enter game")
         self.assertNotIn("Interaction", titles)
@@ -684,18 +742,26 @@ class ContextBindingUiTests(UiTestCase):
         self.assertCountEqual(
             [field["field"] for section in sections for field in section["fields"]
              if not field["reference_to"]],
-            [spec.field for spec in BINDINGS],
+            [spec.setting_id for spec in BINDINGS],
         )
 
+    def test_section_order_follows_registry(self) -> None:
+        reordered = tuple(spec for spec in BINDINGS if spec.ui_section == UI_SECTION_PHOTO_MODE) + tuple(
+            spec for spec in BINDINGS if spec.ui_section != UI_SECTION_PHOTO_MODE
+        )
+        with patch("rebind_ui.ui_state.BINDINGS", reordered):
+            sections = self.window.service.get_initial_state()["sections"]
+        self.assertEqual(sections[0]["title"], UI_SECTION_PHOTO_MODE)
+
     def test_shared_references_are_read_only_and_follow_their_source(self) -> None:
-        menu_label = self.window.entries["ui_details"].parentWidget().findChild(QLabel, "binding-name")
+        menu_label = self.window.entries["slot7"].parentWidget().findChild(QLabel, "binding-name")
         self.assertEqual(menu_label.text(), "Menu 7")
         details_label = self.window.entries["details_guide"].parentWidget().findChild(QLabel, "binding-name")
         self.assertEqual(details_label.text(), "Details / guide")
         for field, source, value in (
             ("rock_paper_start_rock", "slot2", "j"),
             ("rock_paper_paper", "slot4", "l"),
-            ("rock_paper_scissors", "ui_details", "5"),
+            ("rock_paper_scissors", "slot7", "5"),
             ("card_call", "minigame_start", "f9"),
         ):
             with self.subTest(field=field):
@@ -774,9 +840,10 @@ class ContextBindingUiTests(UiTestCase):
         self.assertIs(after_general, row)
         after_cards = layout.itemAt(layout.indexOf(headings["Cards"]) + 1).widget()
         self.assertIsInstance(after_cards, QLabel)
-        self.assertEqual(after_cards.text(), "Call follows General Start / Bet.")
+        self.assertEqual(after_cards.text(), "Keys must be unique. Call follows General Start / Bet.")
         after_arm = layout.itemAt(layout.indexOf(headings["Arm wrestling"]) + 1).widget()
-        self.assertIs(after_arm, self.window.entries["arm_wrestling_strength"].parentWidget())
+        self.assertIsInstance(after_arm, QLabel)
+        self.assertEqual(after_arm.text(), "Keys must be unique.")
 
     def test_movement_and_optional_alternative_notes_are_visible(self) -> None:
         self.window.show()
@@ -864,7 +931,7 @@ class ContextBindingUiTests(UiTestCase):
         fields = housing["fields"]
         self.assertEqual(
             {field["field"] for field in fields},
-            {spec.field for spec in BINDINGS if spec.ui_section == UI_SECTION_HOUSING},
+            {spec.setting_id for spec in BINDINGS if spec.ui_section == UI_SECTION_HOUSING},
         )
         self.assertEqual(len(fields), len({field["field"] for field in fields}))
         groups = {field["field"]: field["group"] for field in fields}

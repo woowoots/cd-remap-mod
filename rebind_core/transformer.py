@@ -1,4 +1,5 @@
 
+import html
 import re
 
 from .patterns import (
@@ -14,15 +15,15 @@ TAG_RE = re.compile(r"<([A-Za-z_][A-Za-z0-9_]*)\b[^>]*?/?>")
 
 def _attr_value(tag: str, attr: str) -> str | None:
     match = re.search(rf'\b{re.escape(attr)}="([^"]*)"', tag)
-    return match.group(1) if match else None
+    return html.unescape(match.group(1)) if match else None
 
 
 def _set_attr_value(tag: str, attr: str, value: str) -> str:
     attr_re = re.compile(rf'\b{re.escape(attr)}="[^"]*"')
-    replacement = f'{attr}="{value}"'
+    replacement = f'{attr}="{html.escape(value, quote=True)}"'
 
     if attr_re.search(tag):
-        return attr_re.sub(replacement, tag, count=1)
+        return attr_re.sub(lambda _: replacement, tag, count=1)
     return tag
 
 

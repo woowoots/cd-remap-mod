@@ -36,6 +36,10 @@ from rebind_core.parser import get_customizable_key_rows, get_customizable_keys,
 from rebind_core.types import ValidationType
 from rebind_core.validation import validate_values
 
+from .output_files import write_output_pair
+
+from .ui_state import AvailableKeyState, BindingField, BindingSection, InitialUIState
+
 
 OUTPUT_DIR_SEGMENTS = ("Movement_keys_rebind", "files", "0012", "ui")
 
@@ -174,7 +178,7 @@ class RebindService:
         if settings.status() != QSettings.Status.NoError:
             raise OSError(f"Could not save application settings: {settings.status().name}.")
 
-    def _available_key_state(self, source: str) -> dict[str, Any]:
+    def _available_key_state(self, source: str) -> AvailableKeyState:
         if source and os.path.isfile(source):
             with open(source, "r", encoding="utf-8") as source_file:
                 text = source_file.read()
@@ -194,7 +198,7 @@ class RebindService:
             "fallback": True,
         }
 
-    def get_initial_state(self) -> dict[str, Any]:
+    def get_initial_state(self) -> InitialUIState:
         vanilla_dir = os.path.join(self.base_dir, "vanilla_sources_files")
         inputmap_path = os.path.join(vanilla_dir, "inputmap.xml")
         inputmap_common_path = os.path.join(vanilla_dir, "inputmap_common.xml")
@@ -203,7 +207,7 @@ class RebindService:
         if not os.path.isfile(inputmap_common_path):
             inputmap_common_path = ""
 
-        grouped_specs: dict[str, list[dict[str, str]]] = defaultdict(list)
+        grouped_specs: dict[str, list[BindingField]] = defaultdict(list)
         housing_groups = {
             field: title for title, fields in HOUSING_UI_SUBGROUPS.items() for field in fields
         }
@@ -243,7 +247,7 @@ class RebindService:
 
         for title, references in UI_BINDING_REFERENCES.items():
             for field, label, source in references:
-                reference = {
+                reference: BindingField = {
                     "field": field,
                     "label": label,
                     "default": DEFAULTS[source],
@@ -267,7 +271,7 @@ class RebindService:
         section_order.extend(
             title for title in grouped_specs if title not in UI_SECTION_ORDER
         )
-        sections = [
+        sections: list[BindingSection] = [
             {
                 "title": title,
                 "description": UI_SECTION_DESCRIPTIONS.get(title, ""),
@@ -285,7 +289,7 @@ class RebindService:
             "available": self._available_key_state(inputmap_path),
         }
 
-    def load_available_keys(self, source: str) -> dict[str, Any]:
+    def load_available_keys(self, source: str) -> AvailableKeyState:
         if not isinstance(source, str):
             raise TypeError("The inputmap path must be text.")
         return self._available_key_state(source.strip())
@@ -414,13 +418,11 @@ class RebindService:
         )
 
         output_dir = os.path.join(self.base_dir, *OUTPUT_DIR_SEGMENTS)
-        os.makedirs(output_dir, exist_ok=True)
         output_inputmap = os.path.join(output_dir, "inputmap.xml")
         output_inputmap_common = os.path.join(output_dir, "inputmap_common.xml")
-
-        with open(output_inputmap, "w", encoding="utf-8") as output_file:
-            output_file.write(inputmap_text)
-        with open(output_inputmap_common, "w", encoding="utf-8") as output_file:
-            output_file.write(inputmap_common_text)
+        write_output_pair(output_dir, (
+            ("inputmap.xml", inputmap_text),
+            ("inputmap_common.xml", inputmap_common_text),
+        ))
 
         return {"ok": True, "files": [output_inputmap, output_inputmap_common]}

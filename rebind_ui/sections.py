@@ -1,17 +1,29 @@
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QBoxLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 from rebind_core.types import ValidationType
 
 from .service import UI_CONTEXT_SECTIONS
-
-if TYPE_CHECKING:
-    from .app import RebindWindow
+from .ui_state import BindingField, BindingSection
 
 
-def _alternative_note(fields: list[dict[str, str]]) -> QLabel:
+@dataclass
+class SectionBuilderContext:
+    layout: QVBoxLayout
+    entries: dict[str, QLineEdit]
+    reference_entries: dict[str, QLineEdit]
+    combo_entries: dict[str, QLineEdit]
+    context_toggles: list[QToolButton]
+    add_navigation_item: Callable[[str, QWidget], None]
+    add_link_check: Callable[[QBoxLayout, str], None]
+    section_toggled: Callable[[bool], None]
+    reset_category: Callable[[str, tuple[str, ...]], None]
+
+
+def _alternative_note(fields: list[BindingField]) -> QLabel:
     note = "Key 1 or Key 2 may be left blank; keep at least one set."
     if any(field["validation"] == ValidationType.KEY_COMBO.value for field in fields):
         note += " To disable Key 1, clear both combo fields."
@@ -21,9 +33,9 @@ def _alternative_note(fields: list[dict[str, str]]) -> QLabel:
     return label
 
 
-def append_section(window: "RebindWindow", section: dict[str, Any]) -> None:
+def append_section(context: SectionBuilderContext, section: BindingSection) -> None:
     title = section["title"]
-    rows_layout = window.bindings_layout
+    rows_layout = context.layout
     if title in UI_CONTEXT_SECTIONS:
         category = QToolButton()
         category.setObjectName("category-toggle")
@@ -33,22 +45,22 @@ def append_section(window: "RebindWindow", section: dict[str, Any]) -> None:
         category.setArrowType(Qt.ArrowType.RightArrow)
         category.setCheckable(True)
         category.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        window.context_toggles.append(category)
-        window.bindings_layout.addWidget(category)
+        context.context_toggles.append(category)
+        context.layout.addWidget(category)
         rows = QWidget()
         rows_layout = QVBoxLayout(rows)
         rows_layout.setContentsMargins(0, 0, 0, 0)
         rows_layout.setSpacing(0)
         rows.setVisible(False)
-        window.bindings_layout.addWidget(rows)
+        context.layout.addWidget(rows)
         category.toggled.connect(rows.setVisible)
         category.toggled.connect(
             lambda expanded, button=category: button.setArrowType(
                 Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow
             )
         )
-        category.toggled.connect(window._section_toggled)
-        window._add_navigation_item(title, category)
+        category.toggled.connect(context.section_toggled)
+        context.add_navigation_item(title, category)
         has_link_check = any(
             field["linked_to"] and field["link_section"] == title
             for field in section["fields"]
@@ -62,7 +74,7 @@ def append_section(window: "RebindWindow", section: dict[str, Any]) -> None:
         ]
         alternative_note = _alternative_note(alternatives) if alternatives else None
         if has_link_check:
-            window._add_link_check(header, title)
+            context.add_link_check(header, title)
             header.addStretch(1)
         if section["description"]:
             description = QLabel(section["description"])
@@ -84,7 +96,7 @@ def append_section(window: "RebindWindow", section: dict[str, Any]) -> None:
         fields = tuple(field["field"] for field in section["fields"] if not field["reference_to"])
         reset.clicked.connect(
             lambda _checked, category=title, category_fields=fields:
-            window._reset_category(category, category_fields)
+            context.reset_category(category, category_fields)
         )
         header.addWidget(reset, alignment=Qt.AlignmentFlag.AlignVCenter)
         rows_layout.addLayout(header)
@@ -97,13 +109,13 @@ def append_section(window: "RebindWindow", section: dict[str, Any]) -> None:
         category_label.setObjectName("category-heading")
         category_label.setWordWrap(True)
         category_label.setToolTip(section["description"])
-        window.bindings_layout.addWidget(category_label)
-        window._add_navigation_item(title, category_label)
-    _append_rows(window, section, rows_layout)
+        context.layout.addWidget(category_label)
+        context.add_navigation_item(title, category_label)
+    _append_rows(context, section, rows_layout)
 
 
 def _append_rows(
-    window: "RebindWindow", section: dict[str, Any], rows_layout: QVBoxLayout
+    context: SectionBuilderContext, section: BindingSection, rows_layout: QVBoxLayout
 ) -> None:
     title = section["title"]
     previous_group: str | None = None
@@ -131,7 +143,7 @@ def _append_rows(
                 and item["group"] == field["group"]
                 for item in section["fields"]
             ):
-                window._add_link_check(rows_layout, link_section)
+                context.add_link_check(rows_layout, link_section)
         row = QFrame()
         row.setObjectName("binding-row")
         row.setProperty("editable", True)
@@ -173,15 +185,15 @@ def _append_rows(
             if not index:
                 name.setBuddy(entry)
                 if field["reference_to"]:
-                    window.reference_entries[field["field"]] = entry
+                    context.reference_entries[field["field"]] = entry
                     entry.setEnabled(False)
                     entry.setCursor(Qt.CursorShape.ArrowCursor)
                     row.setProperty("editable", False)
                     row.setCursor(Qt.CursorShape.ArrowCursor)
                 else:
-                    window.entries[field["field"]] = entry
+                    context.entries[field["field"]] = entry
             else:
-                window.combo_entries[field["field"]] = entry
+                context.combo_entries[field["field"]] = entry
             if field["validation"] == "non_negative_float":
                 entry.setPlaceholderText("Seconds")
             row_layout.addWidget(entry)

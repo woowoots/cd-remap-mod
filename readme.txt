@@ -91,4 +91,7 @@ Shared minigame controls
 Important
 ---------
 - Generating again overwrites the mod files, not your original source files.
+- If replacing an output file fails, the tool attempts to restore the previous
+  files. If restoration fails, the error shows where recovery copies were kept.
+  An interrupted process or power loss can still leave the output pair mismatched.
 - Housing mode defaults to X rather than F.

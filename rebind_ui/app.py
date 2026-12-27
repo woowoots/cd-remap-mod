@@ -2,7 +2,7 @@ import os
 import sys
 from typing import Any
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QSignalBlocker, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt
 from PySide6.QtGui import QCloseEvent, QFocusEvent, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import (
     QApplication, QBoxLayout, QButtonGroup, QCheckBox, QFrame, QFileDialog, QFormLayout,
@@ -14,8 +14,9 @@ from rebind_core.rule_catalog import BINDINGS
 
 from .key_preview import render_available_keys
 from .reset import category_default_values, default_layout_values
-from .sections import append_section
+from .sections import SectionBuilderContext, append_section
 from .service import UI_CONTEXT_SECTIONS, RebindService, _base_dir
+from .session import SessionCallbacks, SessionController
 from .styles import STYLESHEET
 from .widgets import GeneratedDialog
 
@@ -30,24 +31,31 @@ class RebindWindow(QMainWindow):
         self.link_checks: dict[str, QCheckBox] = {}
         self.context_toggles: list[QToolButton] = []
         self.navigation_items: list[tuple[QToolButton, QWidget]] = []
-        self._layout_path = ""
         self._active_entry: QLineEdit | None = None
         self._original_value = ""
         self._applying_layout = False
-        self._session_dirty = False
-        self._session_suspended = False
-        self._session_save_error = ""
-        self._session_timer = QTimer(self)
-        self._session_timer.setSingleShot(True)
-        self._session_timer.setInterval(400)
-        self._session_timer.timeout.connect(self._save_session_snapshot)
         self.setWindowTitle("Crimson Desert Key Rebind")
         self.setMinimumSize(510, 480)
         self.resize(810, 900)
         self.setStyleSheet(STYLESHEET)
         self._build_ui()
+        self._session = SessionController(
+            self, self.service, self.remember_layout_check,
+            self.entries, self.combo_entries, self.link_checks,
+            SessionCallbacks(
+                finish_edit=self._finish_edit,
+                is_editing=lambda: self._active_entry is not None,
+                is_applying_layout=lambda: self._applying_layout,
+                bindings=self._layout_bindings,
+                apply_layout=self._apply_layout,
+                feedback=self._layout_feedback,
+                loaded_feedback=self._loaded_layout_feedback,
+                feedback_text=self.layout_status.text,
+            ),
+        )
+        self._session_timer = self._session.timer
         self._load_initial_state()
-        self._initialize_session()
+        self._session.initialize()
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
@@ -137,7 +145,7 @@ class RebindWindow(QMainWindow):
         entry.deselect()
         self._set_row_active(entry, False)
         entry.clearFocus()
-        self._queue_session_save()
+        self._session.queue_save()
 
     @staticmethod
     def _set_row_active(entry: QLineEdit, active: bool) -> None:
@@ -360,6 +368,17 @@ class RebindWindow(QMainWindow):
         self.inputmap_path["input"].setText(state["inputmap_path"])
         self.inputmap_common_path["input"].setText(state["inputmap_common_path"])
 
+        section_context = SectionBuilderContext(
+            layout=self.bindings_layout,
+            entries=self.entries,
+            reference_entries=self.reference_entries,
+            combo_entries=self.combo_entries,
+            context_toggles=self.context_toggles,
+            add_navigation_item=self._add_navigation_item,
+            add_link_check=self._add_link_check,
+            section_toggled=self._section_toggled,
+            reset_category=self._reset_category,
+        )
         for section in state["sections"]:
             if section["title"] == UI_CONTEXT_SECTIONS[0]:
                 group_header = QWidget()
@@ -387,7 +406,7 @@ class RebindWindow(QMainWindow):
                     )
                     header_layout.addWidget(button)
                 self.bindings_layout.addWidget(group_header)
-            append_section(self, section)
+            append_section(section_context, section)
         self.bindings_layout.addStretch(1)
         self.navigation_layout.addStretch(1)
         self._sync_navigation()
@@ -563,101 +582,20 @@ class RebindWindow(QMainWindow):
             for field, entry in self.entries.items()
         }
 
-    def _initialize_session(self) -> None:
-        if not self.entries:
-            self.remember_layout_check.setEnabled(False)
-            return
-        try:
-            enabled, self._layout_path = self.service.load_session_preferences()
-        except (OSError, UnicodeError, ValueError) as exc:
-            self.remember_layout_check.setEnabled(False)
-            self._session_suspended = True
-            self._layout_feedback(f"Could not read session settings: {exc}", "error")
-            return
-        self.remember_layout_check.setChecked(enabled)
-        self.remember_layout_check.toggled.connect(self._toggle_remember_layout)
-        for entry in (*self.entries.values(), *self.combo_entries.values()):
-            entry.textChanged.connect(self._session_changed)
-        for check in self.link_checks.values():
-            check.toggled.connect(self._session_changed)
-        if not enabled:
-            return
-        try:
-            bindings, links, missing, removed = self.service.load_layout(self.service.session_path)
-        except FileNotFoundError:
-            return
-        except (OSError, UnicodeError, ValueError) as exc:
-            self._session_suspended = True
-            self._layout_feedback(
-                f"Could not restore the previous session: {exc} "
-                "Automatic saving is paused. Load a layout or reset defaults to resume.",
-                "error", self.service.session_path,
-            )
-            return
-        self._apply_layout(bindings, links)
-        self._loaded_layout_feedback(
-            "Previous session restored", missing, removed, self.service.session_path
-        )
+    @property
+    def _layout_path(self) -> str:
+        return self._session.layout_path
 
-    def _persist_session_preferences(self, context: str = "") -> bool:
-        if not self.remember_layout_check.isEnabled():
-            self._layout_feedback(
-                f"{context}Session settings are unavailable; they were not overwritten.", "error"
-            )
-            return False
-        try:
-            self.service.save_session_preferences(
-                self.remember_layout_check.isChecked(), self._layout_path
-            )
-        except (OSError, UnicodeError) as exc:
-            self._layout_feedback(f"{context}Could not save session settings: {exc}", "error")
-            return False
-        return True
+    @_layout_path.setter
+    def _layout_path(self, path: str) -> None:
+        self._session.layout_path = path
 
-    def _toggle_remember_layout(self, enabled: bool) -> None:
-        self._finish_edit()
-        if not self._persist_session_preferences():
-            with QSignalBlocker(self.remember_layout_check):
-                self.remember_layout_check.setChecked(not enabled)
-            return
-        self._session_timer.stop()
-        if enabled:
-            self._session_changed()
-
-    def _session_changed(self, *_args: str | bool) -> None:
-        if self._applying_layout:
-            return
-        self._session_dirty = True
-        self._queue_session_save()
-
-    def _queue_session_save(self) -> None:
-        if (
-            self._session_dirty and self.remember_layout_check.isChecked()
-            and not self._session_suspended and self._active_entry is None
-        ):
-            self._session_timer.start()
+    @property
+    def _session_suspended(self) -> bool:
+        return self._session.suspended
 
     def _save_session_snapshot(self) -> bool:
-        if (
-            not self._session_dirty or not self.remember_layout_check.isChecked()
-            or self._session_suspended or self._active_entry is not None
-        ):
-            return True
-        try:
-            os.makedirs(self.service.settings_dir, exist_ok=True)
-            self.service.save_layout(
-                self.service.session_path, self._layout_bindings(),
-                {section: check.isChecked() for section, check in self.link_checks.items()},
-            )
-        except (OSError, UnicodeError) as exc:
-            self._session_save_error = f"Could not automatically save the session: {exc}"
-            self._layout_feedback(self._session_save_error, "error")
-            return False
-        self._session_dirty = False
-        if self._session_save_error and self.layout_status.text() == self._session_save_error:
-            self._layout_feedback("Session saved automatically.", "success", self.service.session_path)
-        self._session_save_error = ""
-        return True
+        return self._session.save_snapshot()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self._finish_edit()
@@ -672,7 +610,7 @@ class RebindWindow(QMainWindow):
             if choice != QMessageBox.StandardButton.Discard:
                 event.ignore()
                 return
-            self._session_dirty = False
+            self._session.discard_changes()
         super().closeEvent(event)
 
     def _save_layout(self) -> None:
@@ -694,7 +632,7 @@ class RebindWindow(QMainWindow):
             return
         self._layout_path = path
         self._layout_feedback(f"Layout saved: {os.path.basename(path)}", "success", path)
-        self._persist_session_preferences("Layout saved. ")
+        self._session.persist_preferences("Layout saved. ")
 
     def _load_layout(self) -> None:
         self._finish_edit()
@@ -711,9 +649,8 @@ class RebindWindow(QMainWindow):
         self._apply_layout(bindings, links)
         self._layout_path = path
         self._loaded_layout_feedback(f"Layout loaded: {os.path.basename(path)}", missing, removed_settings, path)
-        self._persist_session_preferences("Layout loaded. ")
-        self._session_suspended = False
-        self._session_changed()
+        self._session.persist_preferences("Layout loaded. ")
+        self._session.resume()
 
     def _loaded_layout_feedback(self, message: str, missing: int, removed: bool, path: str) -> None:
         if missing:
@@ -745,8 +682,7 @@ class RebindWindow(QMainWindow):
             {section: True for section in self.link_checks},
         )
         was_suspended = self._session_suspended
-        self._session_suspended = False
-        self._session_changed()
+        self._session.resume()
         if was_suspended and self.remember_layout_check.isChecked():
             self._layout_feedback("Automatic session saving resumed.", "success")
         self._set_status("Default bindings restored.")

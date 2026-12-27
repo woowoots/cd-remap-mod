@@ -1,4 +1,6 @@
 
+import math
+
 from .rule_catalog import (
     BINDINGS,
     KEY_UNIQUENESS_GROUP_MENU_ACTION,
@@ -58,6 +60,8 @@ def validate_values(values: dict[str, str], available_keys: list[str]) -> tuple[
                 n = float(val.strip())
             except ValueError:
                 return False, f"'{spec.ui_label}' must be a number in seconds (e.g. 0, 0.2)."
+            if not math.isfinite(n):
+                return False, f"'{spec.ui_label}' must be a finite number in seconds."
             if n < 0:
                 return False, f"'{spec.ui_label}' cannot be negative."
             continue

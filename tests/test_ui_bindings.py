@@ -61,56 +61,41 @@ class ContextBindingUiTests(UiTestCase):
         self.assertTrue(check.isChecked())
         self.assertEqual(linked.text(), "z")
 
-    def test_photo_mode_navigation_links_can_be_disabled(self) -> None:
+    def test_photo_mode_links_and_fixed_precision(self) -> None:
         check = self.window.link_checks[UI_SECTION_PHOTO_MODE]
         self.assertTrue(check.isChecked())
-        self.assertEqual(self.window.entries["photo_fov_up"].text(), "e")
-        self.assertEqual(self.window.entries["photo_fov_down"].text(), "q")
-        self.assertEqual(self.window.entries["photo_previous_option"].text(), "z")
-        self.assertEqual(self.window.entries["photo_next_option"].text(), "c")
+        precision = self.window.entries["photo_precision_move"]
+        self.assertEqual(precision.text(), "shift")
+        self.assertFalse(precision.isEnabled())
+        self.assertIn("hardcoded", precision.accessibleName())
+        for field in ("photo_fov_up", "photo_fov_down", "photo_previous_option", "photo_next_option"):
+            self.assertNotIn(field, self.window.entries)
         self.assertEqual(self.window.entries["photo_hide_ui"].text(), "t")
         self.assertEqual(self.window.entries["photo_capture"].text(), "r")
-        for field in (
-            "photo_hide_ui",
-            "photo_capture",
-            "photo_fov_up", "photo_fov_down",
-            "photo_previous_option", "photo_next_option",
-        ):
+        for field in ("photo_hide_ui", "photo_capture"):
             self.assertFalse(self.window.entries[field].isEnabled())
 
         self.window.entries["slot5"].setText("f6")
         self.assertEqual(self.window.entries["photo_hide_ui"].text(), "f6")
         self.window.entries["slot3"].setText("f6")
         self.assertEqual(self.window.entries["photo_capture"].text(), "f6")
-        self.window.entries["menu_right"].setText("f2")
-        self.window.entries["menu_left"].setText("f3")
-        self.window.entries["menu_left2"].setText("f4")
-        self.window.entries["menu_right2"].setText("f5")
-        self.assertEqual(self.window.entries["photo_fov_up"].text(), "f2")
-        self.assertEqual(self.window.entries["photo_fov_down"].text(), "f3")
-        self.assertEqual(self.window.entries["photo_previous_option"].text(), "f4")
-        self.assertEqual(self.window.entries["photo_next_option"].text(), "f5")
-
         check.setChecked(False)
         self.window.entries["photo_hide_ui"].setText("f10")
         self.window.entries["photo_capture"].setText("f7")
-        self.assertTrue(self.window.entries["photo_fov_up"].isEnabled())
-        self.window.entries["photo_fov_up"].setText("f6")
-        self.window.entries["menu_right"].setText("f7")
+        self.assertFalse(precision.isEnabled())
         self.window.entries["slot5"].setText("f11")
         self.assertEqual(self.window.entries["photo_hide_ui"].text(), "f10")
         self.window.entries["slot3"].setText("f8")
         self.assertEqual(self.window.entries["photo_capture"].text(), "f7")
-        self.assertEqual(self.window.entries["photo_fov_up"].text(), "f6")
 
     def test_photo_uniqueness_uses_linked_or_independent_values(self) -> None:
-        self.window.entries["menu_left"].setText("t")
-        self.assertEqual(self.window.entries["photo_fov_down"].text(), "t")
+        self.window.entries["photo_toggle_options"].setText("r")
+        self.assertEqual(self.window.entries["photo_capture"].text(), "r")
         self.window._generate()
         self.assertIn("Photo Mode controls must be unique", self.window.status_label.text())
 
         self.window.link_checks[UI_SECTION_PHOTO_MODE].setChecked(False)
-        self.window.entries["photo_fov_down"].setText("v")
+        self.window.entries["photo_capture"].setText("v")
         result = self.window.service.generate(
             self.window._binding_values(),
             str(SOURCES / "inputmap.xml"),

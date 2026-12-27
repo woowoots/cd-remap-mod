@@ -69,7 +69,7 @@ class GenerationSafetyTests(unittest.TestCase):
             self.assertIn('<KeyboardMouse Key="&quot;" Method="downonce"/>', capture)
             self.assertIn('<KeyboardMouse Key="&quot;" Method="release"/>', capture)
 
-    def test_generation_keeps_remote_wheel_and_adds_shift_without_editing_source(self) -> None:
+    def test_generation_keeps_remote_wheel_without_adding_shift_or_editing_source(self) -> None:
         sources = ROOT / "vanilla_sources_files"
         source = sources / "inputmap.xml"
         original = source.read_bytes()
@@ -81,7 +81,7 @@ class GenerationSafetyTests(unittest.TestCase):
             self.assertTrue(result["ok"], result)
             output = Path(result["files"][0]).read_text(encoding="utf-8")
             section = output.split("<AllowCustomizeInputKey>", 1)[1].split("</AllowCustomizeInputKey>", 1)[0]
-            self.assertRegex(section, r'\bshift\b')
+            self.assertNotRegex(section, r'\bshift\b')
             rotation = output.split('<Input Name="RemoteCatch_ControlRotation_UI">', 1)[1].split("</>", 1)[0]
             self.assertIn('Key="f4 mouseWheel"', rotation)
             self.assertIn('Key="mouseWheel"', rotation)

@@ -53,6 +53,7 @@ REMOTE_CONTROL_BINDINGS: tuple[RebindDefinition, ...] = (
     RebindDefinition(
         setting_id="remote_rotation_x",
         inputmap_names=("RemoteCatch_ControlRotation_UI",),
+        inputmap_modifier_names=("RemoteCatch_ControlRotation_Mouse_ControlYaw",),
         device_types=("KeyboardMouse",),
         original_value="mouseWheel ctrl",
         default_value="ctrl mouseWheel",

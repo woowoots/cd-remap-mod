@@ -40,6 +40,9 @@ class RebindDefinition:
         
         {{inputmap_names_containing}} : Fragments of Input names to select in
             inputmap.xml; at least one fragment must match.
+
+        {{inputmap_modifier_names}} : Inputs for the modifier key used in combo that changes
+            a fixed key's behavior. i.e : mouseWheel is vertical rotation, modifier + mouseWheel is horizontal rotation.
             
         {{all_inputmap_names}} : Select every Input in inputmap.xml.
         
@@ -71,11 +74,11 @@ class RebindDefinition:
             
         {{replacement_mode}} : Choose how selected inputs are changed:
 
-            REPLACE_KEY: "r" -> "f" changes Key="r" to Key="f" and
+            {{REPLACE_KEY}}: "r" -> "f" changes Key="r" to Key="f" and
                 Key="ctrl r" to Key="ctrl f".
-            REPLACE_EXACT_VALUE: "r" -> "f"
+            {{REPLACE_EXACT_VALUE}}: "r" -> "f"
                 changes Key="r" to Key="f", but leaves Key="ctrl r" unchanged.
-            REPLACE_WITHOUT_MATCHING_ORIGINAL: Change the whole attribute regardless
+            {{REPLACE_WITHOUT_MATCHING_ORIGINAL}}: Change the whole attribute regardless
                 of its original value, e.g. Time="3.5" to Time="0.7".
 
             Use the corresponding ReplacementMode value. Name filters select
@@ -122,6 +125,7 @@ class RebindDefinition:
     setting_id: str
     inputmap_names: tuple[str, ...] = ()
     inputmap_names_containing: tuple[str, ...] = ()
+    inputmap_modifier_names: tuple[str, ...] = ()
     all_inputmap_names: bool = False
     inputmap_common_names: tuple[str, ...] = ()
     inputmap_common_names_containing: tuple[str, ...] = ()
@@ -151,6 +155,17 @@ class RebindDefinition:
             raise ValueError(f"'{self.setting_id}' general rules must use REPLACE_KEY.")
         if self.fixed_key and self.validation not in (ValidationType.SINGLE_KEY, ValidationType.KEY_COMBO):
             raise ValueError(f"'{self.setting_id}' fixed_key requires a key or key combo.")
+        if self.inputmap_modifier_names:
+            original_tokens = self.original_value.split()
+            if (
+                self.validation != ValidationType.KEY_COMBO
+                or not self.fixed_key
+                or len(original_tokens) != 2
+                or original_tokens.count(self.fixed_key) != 1
+                or self.replacement_mode != ReplacementMode.REPLACE_EXACT_VALUE
+                or self.rule_group != RuleGroup.SPECIFIC
+            ):
+                raise ValueError(f"'{self.setting_id}' modifier inputs require a specific fixed-key combo.")
         if not isinstance(self.disjoint_from_key_groups, tuple) or any(
             not isinstance(group, str) or not group for group in self.disjoint_from_key_groups
         ):

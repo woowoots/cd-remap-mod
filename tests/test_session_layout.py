@@ -275,6 +275,34 @@ class SessionLayoutTests(UiTestCase):
         self.assertEqual(reset, 0)
         self.assertEqual(loaded["remote_rotation_x"], ["f4", "mouseWheel"])
 
+    def test_old_photo_bindings_are_migrated(self) -> None:
+        path = Path(self.directory.name) / "old-photo.json"
+        bindings = self.window._layout_bindings()
+        bindings.update({
+            "photo_precision_move": "z",
+            "photo_fov_up": "f2",
+            "photo_fov_down": "f3",
+            "photo_previous_option": "f4",
+            "photo_next_option": "f5",
+        })
+        links = {name: check.isChecked() for name, check in self.window.link_checks.items()}
+        self.window.service.save_layout(str(path), bindings, links)
+        original = path.read_bytes()
+        loaded, _links, missing, removed, reset = self.window.service.load_layout(str(path))
+        self.assertEqual(loaded["photo_precision_move"], "shift")
+        self.assertTrue(removed)
+        self.assertEqual(reset, 1)
+        self.assertEqual(missing, 0)
+        for field in ("photo_fov_up", "photo_fov_down", "photo_previous_option", "photo_next_option"):
+            self.assertNotIn(field, loaded)
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
+            self.window._load_layout()
+        self.assertEqual(self.window.entries["photo_precision_move"].text(), "shift")
+        self.assertFalse(self.window.entries["photo_precision_move"].isEnabled())
+        self.assertIn("Removed settings were ignored", self.window.layout_status.text())
+        self.assertIn("1 fixed-key settings were reset", self.window.layout_status.text())
+        self.assertEqual(path.read_bytes(), original)
+
     def test_verified_bindings_and_references_survive_layout_round_trip(self) -> None:
         path = Path(self.directory.name) / "layout.json"
         values = {

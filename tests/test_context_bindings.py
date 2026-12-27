@@ -275,8 +275,7 @@ class ContextBindingTests(unittest.TestCase):
             ("Arm wrestling", ("arm_wrestling_strength", "arm_wrestling_qte")),
             ("Milking cow", ("milking_left", "milking_right")),
             ("Photo Mode", (
-                "photo_precision_move", "photo_hide_ui", "photo_toggle_options", "photo_capture",
-                "photo_fov_up", "photo_fov_down", "photo_previous_option", "photo_next_option",
+                "photo_hide_ui", "photo_toggle_options", "photo_capture",
             )),
         )
         self.assertTrue(validate_values(DEFAULTS.copy(), keys)[0])
@@ -309,6 +308,25 @@ class ContextBindingTests(unittest.TestCase):
         })
         valid, message = validate_values(values, keys)
         self.assertTrue(valid, message)
+
+    def test_photo_precision_rejects_non_shift_binding(self) -> None:
+        keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
+        valid, message = validate_values(DEFAULTS | {"photo_precision_move": "z"}, keys)
+        self.assertFalse(valid)
+        self.assertIn("must keep 'shift'", message)
+
+    def test_removed_photo_controls_no_longer_apply_specific_remaps(self) -> None:
+        text = (
+            '<Input Name="PhotoModeCameraFovUp"><KeyboardMouse Key="e"/></>'
+            '<Input Name="PhotoModeCameraFovDown"><KeyboardMouse Key="q"/></>'
+            '<Input Name="PhotoModeSelectPrev"><KeyboardMouse Key="z"/></>'
+            '<Input Name="PhotoModeSelectNext"><KeyboardMouse Key="c"/></>'
+        )
+        values = RebindConfig(DEFAULTS | {
+            "photo_fov_up": "f2", "photo_fov_down": "f3",
+            "photo_previous_option": "f4", "photo_next_option": "f5",
+        })
+        self.assertEqual(process_text(text, values, SourceFile.INPUTMAP_COMMON), text)
 
     def test_shared_launch_must_differ_from_pinball_and_claw_controls(self) -> None:
         keys = get_customizable_keys((SOURCES / "inputmap.xml").read_text(encoding="utf-8"))
@@ -526,29 +544,20 @@ class ContextBindingTests(unittest.TestCase):
         values = DEFAULTS.copy()
         values.update({
             "up": "i",
-            "photo_precision_move": "f2",
             "photo_hide_ui": "f3",
             "slot5": "f3",
             "photo_toggle_options": "f4",
             "slot3": "f5",
             "photo_capture": "f5",
-            "photo_fov_up": "f6",
-            "photo_fov_down": "f7",
-            "photo_previous_option": "f8",
-            "photo_next_option": "f9",
         })
         _, common = generate_rebind_outputs(
             str(SOURCES / "inputmap.xml"), str(SOURCES / "inputmap_common.xml"), values
         )
         for name, key in (
-            ("PhotoModeCameraPrecisionMove", "f2"),
+            ("PhotoModeCameraPrecisionMove", "shift"),
             ("PhotoModeHideAll", "f3"),
             ("PhotoModeShowHideOption", "f4"),
             ("PhotoModeCapture", "f5"),
-            ("PhotoModeCameraFovUp", "f6"),
-            ("PhotoModeCameraFovDown", "f7"),
-            ("PhotoModeSelectPrev", "f8"),
-            ("PhotoModeSelectNext", "f9"),
         ):
             with self.subTest(name=name):
                 self.assertIn(f'Key="{key}"', input_block(common, name))
@@ -590,10 +599,29 @@ class ContextBindingTests(unittest.TestCase):
         rotation = input_block(inputmap, "RemoteCatch_ControlRotation_UI")
         self.assertIn('Key="alt mouseWheel"', rotation)
         self.assertIn('Key="mouseWheel"', rotation)
+        yaw = input_block(inputmap, "RemoteCatch_ControlRotation_Mouse_ControlYaw")
+        self.assertIn('<KeyboardMouse Key="alt" Method="press"/>', yaw)
+        self.assertIn('<KeyboardMouse Key="alt" Method="downonce"/>', yaw)
+        self.assertNotIn('Key="ctrl"', yaw)
         self.assertIn('Key="mouseDelta"', input_block(inputmap, "RemoteCatch_ControlPosition"))
         aim = input_block(inputmap, "Key_Climb_Aim")
         self.assertIn('Name="OverrideKey1" Key="ctrl"', aim)
         self.assertIn('Name="OverrideKey2" Key="mouseX1"', aim)
+
+    def test_remote_yaw_modifier_only_changes_matching_keyboard_input(self) -> None:
+        text = (
+            '<Input Name="RemoteCatch_ControlRotation_Mouse_ControlYaw">'
+            '<KeyboardMouse Key="ctrl" Method="press"/>'
+            '<KeyboardMouse Key="alt" Method="press"/>'
+            '<GamePad Key="ctrl" Method="press"/>'
+            '</>'
+        )
+        values = RebindConfig(DEFAULTS | {"remote_rotation_x": "mouseX2 mouseWheel"})
+        output = process_text(text, values, SourceFile.INPUTMAP)
+        self.assertIn('<KeyboardMouse Key="mouseX2" Method="press"/>', output)
+        self.assertIn('<KeyboardMouse Key="alt" Method="press"/>', output)
+        self.assertIn('<GamePad Key="ctrl" Method="press"/>', output)
+        self.assertEqual(process_text(text, values, SourceFile.INPUTMAP_COMMON), text)
 
     def test_remote_rotation_requires_fixed_wheel_and_valid_modifier(self) -> None:
         source = (SOURCES / "inputmap.xml").read_text(encoding="utf-8")
@@ -609,14 +637,14 @@ class ContextBindingTests(unittest.TestCase):
             with self.subTest(field=field, value=value):
                 self.assertFalse(validate_values(DEFAULTS | {field: value}, allowed)[0])
 
-    def test_shift_is_added_once_to_customizable_keys(self) -> None:
+    def test_shift_remains_selectable_without_adding_it_to_the_map(self) -> None:
         source = (SOURCES / "inputmap.xml").read_text(encoding="utf-8")
         self.assertNotIn("shift", re.findall(r'\bshift\b', source.split("<AllowCustomizeInputKey>", 1)[1]
                                             .split("</AllowCustomizeInputKey>", 1)[0]))
         patched = patch_allow_customize(source)
         self.assertIn("shift", get_customizable_keys(patched))
         section = patched.split("<AllowCustomizeInputKey>", 1)[1].split("</AllowCustomizeInputKey>", 1)[0]
-        self.assertEqual(sum(row.split().count("shift") for row in re.findall(r'Key="([^"]*)"', section)), 1)
+        self.assertEqual(sum(row.split().count("shift") for row in re.findall(r'Key="([^"]*)"', section)), 0)
         self.assertEqual(patch_allow_customize(patched), patched)
         already_present = source.replace('Key="escape tab caps lshift', 'Key="shift escape tab caps lshift')
         section = patch_allow_customize(already_present).split("<AllowCustomizeInputKey>", 1)[1]
@@ -628,7 +656,7 @@ class ContextBindingTests(unittest.TestCase):
     def test_customizable_keys_added_when_primary_row_is_missing(self) -> None:
         source = '<AllowCustomizeInputKey><KeyboardMouse Key="ctrl alt"/></AllowCustomizeInputKey>'
         patched = patch_allow_customize(source)
-        self.assertIn('Key="w a s d shift ctrl alt"', patched)
+        self.assertIn('Key="w a s d ctrl alt"', patched)
         self.assertEqual(patch_allow_customize(patched), patched)
         source = (
             '<AllowCustomizeInputKey><KeyboardMouse Key="ctrl alt"/>'
@@ -638,7 +666,7 @@ class ContextBindingTests(unittest.TestCase):
         self.assertIn('Key="w a s d ctrl alt"', patched)
         self.assertEqual(sum(row.split().count("shift") for row in re.findall(r'Key="([^"]*)"', patched)), 1)
         source = '<AllowCustomizeInputKey></AllowCustomizeInputKey>'
-        self.assertIn('<KeyboardMouse Key="w a s d shift"/>', patch_allow_customize(source))
+        self.assertIn('<KeyboardMouse Key="w a s d"/>', patch_allow_customize(source))
 
     def test_remote_precision_alternatives_can_be_removed_individually(self) -> None:
         source = (SOURCES / "inputmap.xml").read_text(encoding="utf-8")

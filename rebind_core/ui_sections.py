@@ -85,7 +85,7 @@ UI_SECTION_DESCRIPTIONS = {
     UI_SECTION_HOUSING: "Housing actions and controls.",
     UI_SECTION_TRADE: "Transfer items and choose the transfer modifier. Generic 'shift' is supported.",
     UI_SECTION_BARBER: "Barber and DyeView keyboard controls. Mouse and wheel controls remain unchanged.",
-    UI_SECTION_PHOTO_MODE: "Keys must be unique and separate from Movement keys. Camera movement follows Movement keys; camera rotation, selection, and mouse close remain unchanged.",
+    UI_SECTION_PHOTO_MODE: "Keys must be unique and separate from Movement keys. Precision movement appears hardcoded to Shift. Camera movement follows Movement keys; camera rotation, selection, and mouse close remain unchanged.",
     UI_SECTION_CARD_MINIGAMES: "Keys must be unique. Call follows General Start / Bet.",
     UI_SECTION_ARM_WRESTLING: "Keys must be unique.",
     UI_SECTION_MILKING_COW: "Keys must be unique.",

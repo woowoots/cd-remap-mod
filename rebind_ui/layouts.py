@@ -16,6 +16,7 @@ REMOVED_GIMMICK_FIELDS = frozenset({
 })
 REMOVED_BINDING_FIELDS = REMOVED_GIMMICK_FIELDS | {
     "housing_fill_path", "interaction_rt", "fishing_end", "milking_end",
+    "photo_fov_up", "photo_fov_down", "photo_previous_option", "photo_next_option",
 }
 REMOVED_GIMMICK_SECTION = "Gimmicks / interactive mechanics"
 

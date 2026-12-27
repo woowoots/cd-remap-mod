@@ -33,6 +33,7 @@ def _input_binding(
     replacement_mode: ReplacementMode = ReplacementMode.REPLACE_KEY,
     rule_group: RuleGroup = RuleGroup.SPECIFIC,
     validation: ValidationType = ValidationType.SINGLE_KEY,
+    fixed_key: str = "",
     allow_movement_keys: bool = False,
     alternative_group: str = "",
     key_uniqueness_group: str = "",
@@ -54,6 +55,7 @@ def _input_binding(
         replacement_mode=replacement_mode,
         rule_group=rule_group,
         validation=validation,
+        fixed_key=fixed_key,
         key_uniqueness_group=key_uniqueness_group,
         disjoint_from_key_groups=(
             disjoint_from_key_groups

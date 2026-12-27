@@ -27,19 +27,20 @@ Editing your keys
 -----------------
 - "Expand all" and "Collapse all" above the first category apply to all categories.
   Use the side navigation dots to jump between sections.
-- Photo Mode exposes precision movement, UI visibility, options, capture, FOV
-  and previous / next option keys. Hide UI follows Menu 5, Capture follows
-  Menu 3, and FOV / option keys follow their matching menu-navigation keys by
-  default. Uncheck "Keep menu keys linked" in Photo Mode to edit them
-  independently. Camera movement follows Movement keys.
+- Photo Mode exposes UI visibility, options and capture keys. Hide UI follows
+  Menu 5 and Capture follows Menu 3 by default. Uncheck "Keep menu keys linked"
+  in Photo Mode to edit them independently. Camera movement follows Movement
+  keys. Precision movement is read-only because it appears hardcoded to Shift.
+- Older layouts have Photo Mode precision reset to Shift and their removed FOV
+  and previous / next option settings ignored.
 - Remote control precision has two alternative keys, Ctrl and mouseX1 by
   default. The game places precision in the Aim / Guard customization group,
   so an in-game Aim / Guard rebind may also affect it.
 - Remote rotation always uses the mouse wheel. Rotation X lets you change its
   modifier; Rotation Y is fixed. Older layouts with different rotation keys
   are reset to defaults when loaded.
-- The generated customizable-key list includes "shift" as well as "lshift"
-  and "rshift"; the original files are not changed.
+- "shift" remains selectable, but is not added to the generated customizable-key
+  list because that can prevent the game from loading its input maps.
 - Minigames are grouped in one section with game-specific subheadings.
 - Cards (including Call / Start), Arm wrestling, Milking cow and Photo Mode
   keys must be unique within their respective groups. This also applies when

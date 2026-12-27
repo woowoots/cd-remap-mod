@@ -6,6 +6,7 @@ from .rule_catalog import CUSTOMIZE_KEYS_TO_ADD
 from .patterns import ALLOW_CUSTOMIZE_SECTION_RE, KEYBOARD_MOUSE_KEY_RE
 
 _PRIMARY_CUSTOMIZE_ROW_TOKENS = ("q", "e", "[", "]")
+_CUSTOMIZE_KEYS_TO_WRITE = tuple(key for key in CUSTOMIZE_KEYS_TO_ADD if key != "shift")
 
 
 class MissingCustomizeSectionError(ValueError):
@@ -105,11 +106,7 @@ def patch_allow_customize(text: str) -> str:
     def replace_section(section_match: re.Match[str]) -> str:
         start_tag, body, end_tag = section_match.group(1), section_match.group(2), section_match.group(3)
         rows = list(KEYBOARD_MOUSE_KEY_RE.finditer(body))
-        shift_present = any("shift" in match.group(2).split() for match in rows)
         has_primary_row = any(_is_primary_customize_key_entry(match.group(2).split()) for match in rows)
-        keys_to_add = tuple(
-            key for key in CUSTOMIZE_KEYS_TO_ADD if key != "shift" or not shift_present
-        )
         rebuilt: list[str] = []
         last_end = 0
         replaced = False
@@ -119,7 +116,7 @@ def patch_allow_customize(text: str) -> str:
             tokens = key_value.split()
 
             if not replaced and (_is_primary_customize_key_entry(tokens) or not has_primary_row):
-                key_value = _prepend_unique_keys(key_value, keys_to_add)
+                key_value = _prepend_unique_keys(key_value, _CUSTOMIZE_KEYS_TO_WRITE)
                 replaced = True
 
             rebuilt.append(f"{prefix}{key_value}{suffix}")
@@ -127,7 +124,7 @@ def patch_allow_customize(text: str) -> str:
 
         rebuilt.append(body[last_end:])
         if not rows:
-            rebuilt.append(f'\n\t<KeyboardMouse Key="{" ".join(CUSTOMIZE_KEYS_TO_ADD)}"/>\n')
+            rebuilt.append(f'\n\t<KeyboardMouse Key="{" ".join(_CUSTOMIZE_KEYS_TO_WRITE)}"/>\n')
         return f"{start_tag}{''.join(rebuilt)}{end_tag}"
 
     patched_text, count = ALLOW_CUSTOMIZE_SECTION_RE.subn(replace_section, text, count=1)

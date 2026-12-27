@@ -108,6 +108,11 @@ QToolButton#category-group-action {
     color: #594e40; font-size: 11px; font-weight: 600;
 }
 QToolButton#category-group-action:hover { background: #e4ded4; color: #804b3b; }
+QToolButton#category-reset {
+    margin: 4px 16px; padding: 5px 10px; border: 1px solid #a69780; border-radius: 5px;
+    background: #d4cfc5; color: #594e40; font-size: 11px; font-weight: 700;
+}
+QToolButton#category-reset:hover { background: #e4ded4; border-color: #804b3b; color: #804b3b; }
 QLabel#category-description {
     padding: 3px 16px 8px; color: #6b6051; font-size: 11px;
 }

@@ -9,12 +9,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPoint, QTimer, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QCheckBox, QDialog, QFileDialog, QFrame, QLabel, QMessageBox, QToolButton
+from PySide6.QtWidgets import QApplication, QCheckBox, QDialog, QFileDialog, QFrame, QLabel, QMessageBox, QStyle, QStyleOptionFrame, QToolButton
 
 from rebind_core import models as legacy_models
 from rebind_core.engine import generate_rebind_outputs
 from rebind_core.rule_catalog import (
     BINDINGS, BINDING_RULE_SPECS, DEFAULTS, UI_SECTION_HOUSING,
+    UI_SECTION_PHOTO_MODE, UI_SECTION_REMOTE_CONTROL,
 )
 from rebind_core.types import (
     BindingSpec, InputTarget, RebindConfig, SourceFile, TagSelector, ValidationType,
@@ -79,15 +80,28 @@ class ContextBindingTests(unittest.TestCase):
                 for name in target.exact_input_names:
                     with self.subTest(field=spec.field, source=target.source_file, name=name):
                         body = input_block(source_text[target.source_file], name)
-                        self.assertTrue(any(
-                            tag.group(1) in (spec.selector.tags or (spec.selector.tag,))
-                            and (
-                                DEFAULTS[spec.field] == _attr_value(tag.group(0), "Key")
-                                if spec.validation == ValidationType.KEY_COMBO
-                                else DEFAULTS[spec.field] in (_attr_value(tag.group(0), "Key") or "").split()
-                            )
-                            for tag in TAG_RE.finditer(body)
-                        ))
+                        tags = [
+                            tag for tag in TAG_RE.finditer(body)
+                            if tag.group(1) in (spec.selector.tags or (spec.selector.tag,))
+                        ]
+                        if spec.validation == ValidationType.KEY_COMBO:
+                            if spec.selector.token_values:
+                                source_tokens = {
+                                    token
+                                    for tag in tags
+                                    for token in (_attr_value(tag.group(0), "Key") or "").split()
+                                }
+                                self.assertTrue(set(spec.selector.values).issubset(source_tokens))
+                            else:
+                                self.assertTrue(any(
+                                    _attr_value(tag.group(0), "Key") in spec.selector.values
+                                    for tag in tags
+                                ))
+                        else:
+                            self.assertTrue(any(
+                                DEFAULTS[spec.field] in (_attr_value(tag.group(0), "Key") or "").split()
+                                for tag in tags
+                            ))
 
     def test_context_overrides_menu_rules_without_changing_movement_or_gamepad(self) -> None:
         values = DEFAULTS.copy()
@@ -186,6 +200,7 @@ class ContextBindingTests(unittest.TestCase):
             ("pinball_left", "pinball_left_key2", "Left flipper"),
             ("pinball_right", "pinball_right_key2", "Right flipper"),
             ("cursor_toggle", "cursor_toggle_key2", "Cursor visibility"),
+            ("remote_precision", "remote_precision_key2", "Precision control"),
         ):
             for disabled in (first, second):
                 with self.subTest(disabled=disabled):
@@ -353,6 +368,94 @@ class ContextBindingTests(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.assertIn(f'Key="{key}"', input_block(common, name))
+
+    def test_photo_mode_controls_and_camera_exclusions(self) -> None:
+        values = DEFAULTS.copy()
+        values.update({
+            "up": "i",
+            "photo_precision_move": "f2",
+            "photo_hide_ui": "f3",
+            "slot5": "f3",
+            "photo_toggle_options": "f4",
+            "slot3": "f5",
+            "photo_capture": "f5",
+            "photo_fov_up": "f6",
+            "photo_fov_down": "f7",
+            "photo_previous_option": "f8",
+            "photo_next_option": "f9",
+        })
+        _, common = generate_rebind_outputs(
+            str(SOURCES / "inputmap.xml"), str(SOURCES / "inputmap_common.xml"), values
+        )
+        for name, key in (
+            ("PhotoModeCameraPrecisionMove", "f2"),
+            ("PhotoModeHideAll", "f3"),
+            ("PhotoModeShowHideOption", "f4"),
+            ("PhotoModeCapture", "f5"),
+            ("PhotoModeCameraFovUp", "f6"),
+            ("PhotoModeCameraFovDown", "f7"),
+            ("PhotoModeSelectPrev", "f8"),
+            ("PhotoModeSelectNext", "f9"),
+        ):
+            with self.subTest(name=name):
+                self.assertIn(f'Key="{key}"', input_block(common, name))
+        self.assertIn('Key="i"', input_block(common, "PhotoModeCameraMove"))
+        for name in (
+            "PhotoModeHide", "PhotoModeSelect", "PhotoModeMouseClose",
+            "PhotoModeCameraRotate",
+        ):
+            with self.subTest(unchanged=name):
+                self.assertEqual(
+                    input_block(common, name),
+                    input_block(
+                        (SOURCES / "inputmap_common.xml").read_text(encoding="utf-8"), name
+                    ),
+                )
+
+    def test_remote_controls_change_target_inputs_and_preserve_mouse_delta(self) -> None:
+        values = DEFAULTS.copy()
+        values.update({
+            "remote_precision": "alt",
+            "remote_precision_key2": "mouseX2",
+            "remote_pull": "f2",
+            "remote_push": "f3",
+            "remote_rotation_x": "alt mouseM",
+            "remote_rotation_y": "f4",
+        })
+        available = get_customizable_keys(
+            (SOURCES / "inputmap.xml").read_text(encoding="utf-8")
+        )
+        self.assertTrue(validate_values(values, available)[0])
+        inputmap, _ = generate_rebind_outputs(
+            str(SOURCES / "inputmap.xml"), str(SOURCES / "inputmap_common.xml"), values
+        )
+        precision = input_block(inputmap, "RemoteCatch_ControlPosition_Precision")
+        self.assertIn('Name="OverrideKey1" Key="alt"', precision)
+        self.assertIn('Name="OverrideKey2" Key="mouseX2"', precision)
+        self.assertIn('Key="f2"', input_block(inputmap, "RemoteCatch_ControlPosition_Pull"))
+        self.assertIn('Key="f3"', input_block(inputmap, "RemoteCatch_ControlPosition_Push"))
+        rotation = input_block(inputmap, "RemoteCatch_ControlRotation_UI")
+        self.assertIn('Key="alt mouseM"', rotation)
+        self.assertIn('Key="f4"', rotation)
+        self.assertIn('Key="mouseDelta"', input_block(inputmap, "RemoteCatch_ControlPosition"))
+        aim = input_block(inputmap, "Key_Climb_Aim")
+        self.assertIn('Name="OverrideKey1" Key="ctrl"', aim)
+        self.assertIn('Name="OverrideKey2" Key="mouseX1"', aim)
+
+    def test_remote_precision_alternatives_can_be_removed_individually(self) -> None:
+        source = (SOURCES / "inputmap.xml").read_text(encoding="utf-8")
+        for field, removed, retained in (
+            ("remote_precision", "OverrideKey1", "OverrideKey2"),
+            ("remote_precision_key2", "OverrideKey2", "OverrideKey1"),
+        ):
+            with self.subTest(field=field):
+                values = DEFAULTS.copy()
+                values[field] = ""
+                result = process_text(source, RebindConfig(values), SourceFile.INPUTMAP)
+                block = input_block(result, "RemoteCatch_ControlPosition_Precision")
+                self.assertNotIn(f'Name="{removed}"', block)
+                self.assertEqual(block.count(f'Name="{retained}"'), 2)
+                self.assertIn('<GamePad Key="buttonLB" Method="doubleclick"/>', block)
 
     def test_updated_housing_and_minigame_bindings(self) -> None:
         values = DEFAULTS.copy()
@@ -581,6 +684,26 @@ class ContextBindingUiTests(unittest.TestCase):
         self.window = RebindWindow(RebindService(self.directory.name))
         self.window.inputmap_path["input"].setText(str(SOURCES / "inputmap.xml"))
         self.window.inputmap_common_path["input"].setText(str(SOURCES / "inputmap_common.xml"))
+
+    def test_available_key_preview_rebuilds_for_source_changes(self) -> None:
+        def shown_keys() -> set[str]:
+            layout = self.window.keyboard_layout
+            return {
+                label.property("key")
+                for index in range(layout.count())
+                for label in layout.itemAt(index).widget().findChildren(QLabel, "keycap")
+            }
+
+        self.window.inputmap_path["input"].setText("")
+        self.window._refresh_available_keys()
+        self.assertEqual(shown_keys(), {"w", "a", "s", "d"})
+        self.assertEqual(self.window.key_count.text(), "4 KEYS")
+        self.assertIn("Select inputmap.xml", self.window.keys_notice.text())
+
+        self.window.inputmap_path["input"].setText(str(SOURCES / "inputmap.xml"))
+        self.window._refresh_available_keys()
+        self.assertTrue({"w", "a", "s", "d", "mouseX1", "pageup"} <= shown_keys())
+        self.assertIn("usable keys loaded", self.window.keys_notice.text())
 
     def test_remembering_is_off_by_default_and_writes_nothing(self) -> None:
         self.assertFalse(self.window.remember_layout_check.isChecked())
@@ -823,6 +946,48 @@ class ContextBindingUiTests(unittest.TestCase):
         self.assertTrue(check.isChecked())
         self.assertEqual(linked.text(), "z")
 
+    def test_photo_mode_navigation_links_can_be_disabled(self) -> None:
+        check = self.window.link_checks[UI_SECTION_PHOTO_MODE]
+        self.assertTrue(check.isChecked())
+        self.assertEqual(self.window.entries["photo_fov_up"].text(), "e")
+        self.assertEqual(self.window.entries["photo_fov_down"].text(), "q")
+        self.assertEqual(self.window.entries["photo_previous_option"].text(), "z")
+        self.assertEqual(self.window.entries["photo_next_option"].text(), "c")
+        self.assertEqual(self.window.entries["photo_hide_ui"].text(), "t")
+        self.assertEqual(self.window.entries["photo_capture"].text(), "r")
+        for field in (
+            "photo_hide_ui",
+            "photo_capture",
+            "photo_fov_up", "photo_fov_down",
+            "photo_previous_option", "photo_next_option",
+        ):
+            self.assertFalse(self.window.entries[field].isEnabled())
+
+        self.window.entries["slot5"].setText("f6")
+        self.assertEqual(self.window.entries["photo_hide_ui"].text(), "f6")
+        self.window.entries["slot3"].setText("f6")
+        self.assertEqual(self.window.entries["photo_capture"].text(), "f6")
+        self.window.entries["menu_right"].setText("f2")
+        self.window.entries["menu_left"].setText("f3")
+        self.window.entries["menu_left2"].setText("f4")
+        self.window.entries["menu_right2"].setText("f5")
+        self.assertEqual(self.window.entries["photo_fov_up"].text(), "f2")
+        self.assertEqual(self.window.entries["photo_fov_down"].text(), "f3")
+        self.assertEqual(self.window.entries["photo_previous_option"].text(), "f4")
+        self.assertEqual(self.window.entries["photo_next_option"].text(), "f5")
+
+        check.setChecked(False)
+        self.window.entries["photo_hide_ui"].setText("f10")
+        self.window.entries["photo_capture"].setText("f7")
+        self.assertTrue(self.window.entries["photo_fov_up"].isEnabled())
+        self.window.entries["photo_fov_up"].setText("f6")
+        self.window.entries["menu_right"].setText("f7")
+        self.window.entries["slot5"].setText("f11")
+        self.assertEqual(self.window.entries["photo_hide_ui"].text(), "f10")
+        self.window.entries["slot3"].setText("f8")
+        self.assertEqual(self.window.entries["photo_capture"].text(), "f7")
+        self.assertEqual(self.window.entries["photo_fov_up"].text(), "f6")
+
     def test_success_popup_preserves_scroll_and_writes_files(self) -> None:
         self.window.show()
         self.app.processEvents()
@@ -944,6 +1109,199 @@ class ContextBindingUiTests(unittest.TestCase):
         toggle.click()
         self.assertFalse(check.isVisible())
 
+    def test_category_reset_confirms_and_preserves_links_and_other_categories(self) -> None:
+        self.window.show()
+        self.window.remember_layout_check.setChecked(True)
+        toggle = next(
+            toggle for toggle in self.window.context_toggles
+            if toggle.text() == UI_SECTION_MINIGAMES
+        )
+        toggle.setChecked(True)
+        self.app.processEvents()
+        reset = next(
+            button for button in self.window.findChildren(QToolButton, "category-reset")
+            if button.accessibleName() == "Reset Minigames to defaults"
+        )
+        self.assertTrue(reset.isVisible())
+        self.window.entries["slot2"].setText("f2")
+        self.window.entries["menu_left2"].setText("f3")
+        self.window.link_checks["Pinball"].setChecked(False)
+        self.window.entries["pinball_left"].setText("f4")
+        self.window.entries["minigame_start"].setText("f5")
+        self.window.entries["card_raise"].setText("f6")
+        self.window.entries["housing_wall"].setText("f7")
+        before = self.window._layout_bindings()
+        links = {name: check.isChecked() for name, check in self.window.link_checks.items()}
+
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            reset.click()
+        self.assertEqual(self.window._layout_bindings(), before)
+
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            reset.click()
+        self.assertEqual(self.window.entries["pinball_left"].text(), DEFAULTS["pinball_left"])
+        self.assertEqual(self.window.entries["minigame_start"].text(), DEFAULTS["minigame_start"])
+        self.assertEqual(self.window.entries["card_raise"].text(), DEFAULTS["card_raise"])
+        self.assertEqual(self.window.entries["milking_left"].text(), "f3")
+        self.assertEqual(self.window.reference_entries["rock_paper_start_rock"].text(), "f2")
+        self.assertEqual(self.window.reference_entries["card_call"].text(), DEFAULTS["minigame_start"])
+        self.assertEqual(self.window.entries["housing_wall"].text(), "f7")
+        self.assertEqual(
+            {name: check.isChecked() for name, check in self.window.link_checks.items()}, links
+        )
+        self.assertTrue(self.window._save_session_snapshot())
+        saved = json.loads(Path(self.window.service.session_path).read_text())
+        self.assertEqual(saved["bindings"]["pinball_left"], DEFAULTS["pinball_left"])
+        self.assertFalse(saved["linked_categories"]["Pinball"])
+
+    def test_category_reset_restores_both_combo_keys(self) -> None:
+        self.window.show()
+        toggle = next(
+            toggle for toggle in self.window.context_toggles
+            if toggle.text() == UI_SECTION_REMOTE_CONTROL
+        )
+        toggle.setChecked(True)
+        self.app.processEvents()
+        self.window.entries["remote_precision"].setText("alt")
+        self.window.entries["remote_precision_key2"].setText("mouseX2")
+        self.window.entries["remote_rotation_x"].setText("alt")
+        self.window.combo_entries["remote_rotation_x"].setText("mouseM")
+        self.window.entries["remote_pull"].setText("f2")
+        reset = next(
+            button for button in self.window.findChildren(QToolButton, "category-reset")
+            if button.accessibleName() == "Reset Remote control to defaults"
+        )
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            reset.click()
+        self.assertEqual(
+            [self.window.entries["remote_rotation_x"].text(),
+             self.window.combo_entries["remote_rotation_x"].text()],
+            DEFAULTS["remote_rotation_x"].split(),
+        )
+        self.assertEqual(self.window.entries["remote_precision"].text(), DEFAULTS["remote_precision"])
+        self.assertEqual(self.window.entries["remote_precision_key2"].text(), DEFAULTS["remote_precision_key2"])
+        self.assertEqual(self.window.entries["remote_pull"].text(), DEFAULTS["remote_pull"])
+
+    def test_legacy_remote_precision_combo_loads_as_two_alternatives(self) -> None:
+        path = Path(self.directory.name) / "legacy.json"
+        bindings = self.window._layout_bindings()
+        del bindings["remote_precision_key2"]
+        bindings["remote_precision"] = ["alt", "mouseX2"]
+        links = {name: check.isChecked() for name, check in self.window.link_checks.items()}
+        self.window.service.save_layout(str(path), bindings, links)
+        loaded, loaded_links, missing, _removed = self.window.service.load_layout(str(path))
+        self.assertEqual(missing, 0)
+        self.window._apply_layout(loaded, loaded_links)
+        self.assertEqual(self.window.entries["remote_precision"].text(), "alt")
+        self.assertEqual(self.window.entries["remote_precision_key2"].text(), "mouseX2")
+
+        bindings["remote_precision"] = ["alt"]
+        self.window.service.save_layout(str(path), bindings, links)
+        with self.assertRaisesRegex(ValueError, "remote precision"):
+            self.window.service.load_layout(str(path))
+
+    def test_category_reset_aligns_with_checkbox_or_description(self) -> None:
+        self.window.show()
+        self.window.expand_categories_button.click()
+        for width, height in ((810, 900), (510, 480)):
+            self.window.resize(width, height)
+            self.app.processEvents()
+            right_edges = []
+            for title in UI_CONTEXT_SECTIONS:
+                with self.subTest(width=width, category=title):
+                    button = next(
+                        button for button in self.window.findChildren(QToolButton, "category-reset")
+                        if button.accessibleName() == f"Reset {title} to defaults"
+                    )
+                    rows = button.parentWidget()
+                    if title == UI_SECTION_REMOTE_CONTROL:
+                        notes = [
+                            label for label in rows.findChildren(QLabel, "category-description")
+                            if label.text().startswith("Key 1 or Key 2")
+                        ]
+                        self.assertEqual(len(notes), 1)
+                    description = rows.findChildren(
+                        QLabel, "category-description", Qt.FindChildOption.FindDirectChildrenOnly
+                    )[0]
+                    check = self.window.link_checks.get(title)
+                    left = check if check is not None else description
+                    self.assertAlmostEqual(
+                        left.geometry().center().y(), button.geometry().center().y(), delta=1
+                    )
+                    self.assertLess(left.geometry().right(), button.geometry().left())
+                    if check is not None:
+                        self.assertGreater(description.y(), button.geometry().bottom())
+                    right_edges.append(button.geometry().right())
+            self.assertEqual(len(set(right_edges)), 1)
+
+    def test_category_header_orders_checkbox_description_and_alternative_note(self) -> None:
+        state = self.window.service.get_initial_state()
+        for section in state["sections"]:
+            if section["title"] == UI_SECTION_PHOTO_MODE:
+                section["fields"][0]["alternative_group"] = "Example alternatives"
+            elif section["title"] == UI_SECTION_REMOTE_CONTROL:
+                section["description"] = "Example description"
+        service = RebindService(self.directory.name)
+        with patch.object(service, "get_initial_state", return_value=state):
+            window = RebindWindow(service)
+        try:
+            window.show()
+            window.expand_categories_button.click()
+            self.app.processEvents()
+            for title in (UI_SECTION_PHOTO_MODE, UI_SECTION_REMOTE_CONTROL):
+                with self.subTest(category=title):
+                    button = next(
+                        button for button in window.findChildren(QToolButton, "category-reset")
+                        if button.accessibleName() == f"Reset {title} to defaults"
+                    )
+                    rows = button.parentWidget()
+                    labels = rows.findChildren(
+                        QLabel, "category-description", Qt.FindChildOption.FindDirectChildrenOnly
+                    )
+                    note = next(label for label in labels if label.text().startswith("Key 1 or Key 2"))
+                    description = next(label for label in labels if not label.text().startswith("Key 1 or Key 2"))
+                    self.assertGreater(note.y(), description.geometry().bottom())
+                    check = window.link_checks.get(title)
+                    if check is not None:
+                        self.assertAlmostEqual(
+                            check.geometry().center().y(), button.geometry().center().y(), delta=1
+                        )
+                        self.assertGreater(description.y(), check.geometry().bottom())
+                    else:
+                        self.assertAlmostEqual(
+                            description.geometry().center().y(), button.geometry().center().y(), delta=1
+                        )
+        finally:
+            self.app.removeEventFilter(window)
+            window.close()
+            window.deleteLater()
+
+    def test_combo_fields_fit_mouse_key_names_at_minimum_window_width(self) -> None:
+        self.window.resize(510, 480)
+        self.window.show()
+        toggle = next(
+            button for button in self.window.context_toggles
+            if button.text() == UI_SECTION_REMOTE_CONTROL
+        )
+        toggle.setChecked(True)
+        self.app.processEvents()
+        for field in ("remote_rotation_x",):
+            for entry in (self.window.entries[field], self.window.combo_entries[field]):
+                for key in ("mouseX1", "mouseWheel"):
+                    with self.subTest(field=field, key=key):
+                        entry.setText(key)
+                        self.assertEqual(entry.width(), self.window.entries["remote_pull"].width())
+                        option = QStyleOptionFrame()
+                        option.initFrom(entry)
+                        content = entry.style().subElementRect(
+                            QStyle.SubElement.SE_LineEditContents, option, entry
+                        )
+                        self.assertGreaterEqual(
+                            content.width(), entry.fontMetrics().horizontalAdvance(key)
+                        )
+                right_edge = entry.mapTo(self.window.scroll.viewport(), QPoint(entry.width(), 0)).x()
+                self.assertLessEqual(right_edge, self.window.scroll.viewport().width())
+
     def test_category_controls_toggle_all_sections_without_changing_bindings(self) -> None:
         self.window.show()
         self.app.processEvents()
@@ -951,12 +1309,16 @@ class ContextBindingUiTests(unittest.TestCase):
             button.text(): button for button in self.window.findChildren(QToolButton)
             if button.objectName() == "category-toggle"
         }
+        self.assertEqual(
+            {button.accessibleName() for button in self.window.findChildren(QToolButton, "category-reset")},
+            {f"Reset {title} to defaults" for title in UI_CONTEXT_SECTIONS},
+        )
         context[UI_SECTION_HOUSING].setChecked(True)
         context[UI_SECTION_MINIGAMES].setChecked(True)
         self.assertEqual(list(context), list(UI_CONTEXT_SECTIONS))
         layout = self.window.bindings_layout
         self.assertLess(
-            layout.indexOf(self.window.context_header), layout.indexOf(context[UI_SECTION_HOUSING])
+            layout.indexOf(self.window.context_header), layout.indexOf(context[UI_SECTION_REMOTE_CONTROL])
         )
         bindings = self.window._binding_values()
         links = {title: check.isChecked() for title, check in self.window.link_checks.items()}
@@ -982,15 +1344,15 @@ class ContextBindingUiTests(unittest.TestCase):
         for _ in range(5):
             self.app.processEvents()
         expected = [
-            "Movement keys", "Menu", UI_SECTION_HOUSING, "Trader", "Barber",
-            UI_SECTION_MINIGAMES,
+            "Movement keys", "Menu", UI_SECTION_REMOTE_CONTROL, UI_SECTION_MINIGAMES,
+            "Barber", UI_SECTION_HOUSING, "Trader", UI_SECTION_PHOTO_MODE,
         ]
         self.assertEqual([button.toolTip() for button, _target in self.window.navigation_items], expected)
         dividers = self.window.navigation.findChildren(QFrame, "section-navigation-divider")
         self.assertEqual(len(dividers), 1)
         buttons = dict((button.toolTip(), button) for button, _target in self.window.navigation_items)
         for divider, before, after in zip(
-            dividers, ("Menu",), (UI_SECTION_HOUSING,)
+            dividers, ("Menu",), (UI_SECTION_REMOTE_CONTROL,)
         ):
             self.assertGreater(divider.y(), buttons[before].geometry().bottom())
             self.assertLess(divider.geometry().bottom(), buttons[after].y())
@@ -1076,13 +1438,13 @@ class ContextBindingUiTests(unittest.TestCase):
         QTest.mouseMove(self.window, QPoint(0, 0))
         self.assertFalse(label.isVisible())
 
-    def test_housing_dot_shows_category_controls(self) -> None:
+    def test_first_category_dot_shows_category_controls(self) -> None:
         self.window.show()
         self.app.processEvents()
         self.window.expand_categories_button.click()
         self.app.processEvents()
         button, target = next(
-            item for item in self.window.navigation_items if item[0].toolTip() == UI_SECTION_HOUSING
+            item for item in self.window.navigation_items if item[0].toolTip() == UI_SECTION_REMOTE_CONTROL
         )
         button.click()
         self.app.processEvents()
@@ -1123,7 +1485,7 @@ class ContextBindingUiTests(unittest.TestCase):
             if button.objectName() == "category-toggle"
         }
         minigames = buttons[UI_SECTION_MINIGAMES]
-        previous = buttons["Barber"]
+        previous = buttons[UI_SECTION_REMOTE_CONTROL]
         viewport = self.window.scroll.viewport()
         for width, height in ((760, 900), (460, 480)):
             self.window.resize(width, height)
@@ -1216,9 +1578,13 @@ class ContextBindingUiTests(unittest.TestCase):
         self.assertEqual(titles[axiom - 1], "Enter game")
         self.assertNotIn("Interaction", titles)
         cursor = titles.index("Cursor")
-        self.assertEqual(titles[cursor + 1:cursor + 4], ["Housing", "Trader", "Barber"])
-        minigames = titles[cursor + 4:]
-        self.assertEqual(minigames, [UI_SECTION_MINIGAMES])
+        self.assertEqual(
+            titles[cursor + 1:],
+            [
+                UI_SECTION_REMOTE_CONTROL, UI_SECTION_MINIGAMES, "Barber",
+                "Housing", "Trader", UI_SECTION_PHOTO_MODE,
+            ],
+        )
         self.assertCountEqual(
             [field["field"] for section in sections for field in section["fields"]
              if not field["reference_to"]],
@@ -1340,10 +1706,13 @@ class ContextBindingUiTests(unittest.TestCase):
 
     def test_movement_and_optional_alternative_notes_are_visible(self) -> None:
         self.window.show()
-        self.window.context_toggles[-1].setChecked(True)
+        next(
+            toggle for toggle in self.window.context_toggles
+            if toggle.text() == UI_SECTION_MINIGAMES
+        ).setChecked(True)
         self.app.processEvents()
         minigame_rows = self.window.entries["minigame_start"].parentWidget().parentWidget()
-        intro = minigame_rows.layout().itemAt(0).widget()
+        intro = minigame_rows.layout().itemAt(0).layout().itemAt(0).widget()
         self.assertIsInstance(intro, QLabel)
         self.assertTrue(intro.isVisible())
         self.assertIn("Editable minigame controls can use movement keys.", intro.text())

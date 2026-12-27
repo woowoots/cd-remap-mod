@@ -56,6 +56,8 @@ UI_SECTION_CURSOR = "Cursor"
 UI_SECTION_HOUSING = "Housing"
 UI_SECTION_TRADE = "Trader"
 UI_SECTION_BARBER = "Barber"
+UI_SECTION_PHOTO_MODE = "Photo Mode"
+UI_SECTION_REMOTE_CONTROL = "Remote control"
 UI_SECTION_GENERAL_MINIGAMES = "General minigames"
 UI_SECTION_ROCK_PAPER_SCISSORS = "Rock paper scissors"
 UI_SECTION_MILKING_COW = "Milking cow"
@@ -612,6 +614,103 @@ BINDINGS: tuple[BindingSpec, ...] = (
         targets=(input_map_common_exact_names("DyeEnableCharacterRotation"),),
     ),
 
+    # Photo Mode
+    _input_action_binding(
+        field="photo_precision_move", default_value="shift",
+        ui_section=UI_SECTION_PHOTO_MODE, ui_label="Precision movement", linked_to="",
+        targets=(input_map_common_exact_names("PhotoModeCameraPrecisionMove"),),
+    ),
+    _input_action_binding(
+        field="photo_hide_ui", default_value="t",
+        ui_section=UI_SECTION_PHOTO_MODE, ui_label="Hide UI", linked_to="slot5",
+        targets=(input_map_common_exact_names("PhotoModeHideAll"),),
+    ),
+    _input_action_binding(
+        field="photo_toggle_options", default_value="x",
+        ui_section=UI_SECTION_PHOTO_MODE, ui_label="Show / hide options", linked_to="",
+        targets=(input_map_common_exact_names("PhotoModeShowHideOption"),),
+    ),
+    _input_action_binding(
+        field="photo_capture", default_value="r",
+        ui_section=UI_SECTION_PHOTO_MODE, ui_label="Capture", linked_to="slot3",
+        targets=(input_map_common_exact_names("PhotoModeCapture"),),
+    ),
+    _input_action_binding(
+        field="photo_fov_up", default_value="e",
+        ui_section=UI_SECTION_PHOTO_MODE, ui_label="FOV +", linked_to="menu_right",
+        targets=(input_map_common_exact_names("PhotoModeCameraFovUp"),),
+    ),
+    _input_action_binding(
+        field="photo_fov_down", default_value="q",
+        ui_section=UI_SECTION_PHOTO_MODE, ui_label="FOV -", linked_to="menu_left",
+        targets=(input_map_common_exact_names("PhotoModeCameraFovDown"),),
+    ),
+    _input_action_binding(
+        field="photo_previous_option", default_value="z",
+        ui_section=UI_SECTION_PHOTO_MODE, ui_label="Previous option", linked_to="menu_left2",
+        targets=(input_map_common_exact_names("PhotoModeSelectPrev"),),
+    ),
+    _input_action_binding(
+        field="photo_next_option", default_value="c",
+        ui_section=UI_SECTION_PHOTO_MODE, ui_label="Next option", linked_to="menu_right2",
+        targets=(input_map_common_exact_names("PhotoModeSelectNext"),),
+    ),
+
+    # Remote control
+    BindingSpec(
+        "remote_precision",
+        targets=(input_map_exact_names("RemoteCatch_ControlPosition_Precision"),),
+        selector=TagSelector(tag="KeyboardMouse", names=("OverrideKey1",), values=("ctrl",)),
+        ui_section=UI_SECTION_REMOTE_CONTROL,
+        ui_label="Precision control — Key 1",
+        alternative_group="Precision control",
+        default_value="ctrl",
+    ),
+    BindingSpec(
+        "remote_precision_key2",
+        targets=(input_map_exact_names("RemoteCatch_ControlPosition_Precision"),),
+        selector=TagSelector(tag="KeyboardMouse", names=("OverrideKey2",), values=("mouseX1",)),
+        ui_section=UI_SECTION_REMOTE_CONTROL,
+        ui_label="Precision control — Key 2",
+        alternative_group="Precision control",
+        default_value="mouseX1",
+    ),
+    _input_action_binding(
+        field="remote_pull", default_value="mouseL",
+        ui_section=UI_SECTION_REMOTE_CONTROL, ui_label="Pull", linked_to="",
+        targets=(input_map_exact_names("RemoteCatch_ControlPosition_Pull"),),
+    ),
+    _input_action_binding(
+        field="remote_push", default_value="mouseR",
+        ui_section=UI_SECTION_REMOTE_CONTROL, ui_label="Push", linked_to="",
+        targets=(input_map_exact_names("RemoteCatch_ControlPosition_Push"),),
+    ),
+    BindingSpec(
+        "remote_rotation_x",
+        targets=(input_map_exact_names("RemoteCatch_ControlRotation_UI"),),
+        selector=TagSelector(
+            tag="KeyboardMouse",
+            values=("mouseWheel ctrl",),
+        ),
+        validation=ValidationType.KEY_COMBO,
+        extra_allowed_keys=("mouseWheel",),
+        ui_section=UI_SECTION_REMOTE_CONTROL,
+        ui_label="Rotation X (horizontal)",
+        default_value="ctrl mouseWheel",
+    ),
+    BindingSpec(
+        "remote_rotation_y",
+        targets=(input_map_exact_names("RemoteCatch_ControlRotation_UI"),),
+        selector=TagSelector(
+            tag="KeyboardMouse",
+            values=("mouseWheel",),
+        ),
+        extra_allowed_keys=("mouseWheel",),
+        ui_section=UI_SECTION_REMOTE_CONTROL,
+        ui_label="Rotation Y (vertical)",
+        default_value="mouseWheel",
+    ),
+
     # Housing
     _input_action_binding(
         field="housing_wall", default_value="home",
@@ -1018,6 +1117,10 @@ _CORE_DEFAULT_FIELD_ORDER = (
     "housing_demolition", "housing_ceiling", "housing_floor_up", "housing_floor_down",
     "housing_undo", "housing_redo",
     "trade_move_item", "trade_modifier", "barber_focus",
+    "photo_precision_move", "photo_hide_ui", "photo_toggle_options", "photo_capture",
+    "photo_fov_up", "photo_fov_down", "photo_previous_option", "photo_next_option",
+    "remote_precision", "remote_precision_key2", "remote_pull", "remote_push",
+    "remote_rotation_x", "remote_rotation_y",
 )
 _BINDINGS_BY_FIELD = {binding.field: binding for binding in BINDINGS}
 DEFAULTS: dict[str, str] = {
@@ -1061,6 +1164,8 @@ __all__ = [
     "UI_SECTION_MINIGAME_COMBINATIONS",
     "UI_SECTION_MOVEMENT_KEYS",
     "UI_SECTION_PINBALL",
+    "UI_SECTION_PHOTO_MODE",
+    "UI_SECTION_REMOTE_CONTROL",
     "UI_SECTION_ROCK_PAPER_SCISSORS",
     "UI_SECTION_TRADE",
     "input_map_name_substrings",

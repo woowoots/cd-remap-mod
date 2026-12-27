@@ -1,7 +1,8 @@
 Crimson Desert Key Rebind Tool
 ==============================
 
-Customize movement, menu, housing, barber, trader and minigame keys.
+Customize movement, menu, housing, barber, trader, Photo Mode, remote control
+and minigame keys.
 The tool creates a mod without changing your original game files.
 
 Getting started
@@ -24,8 +25,16 @@ Getting started
 
 Editing your keys
 -----------------
-- "Expand all" and "Collapse all" above Housing control Housing, Trader,
-  Barber and Minigames. Use the side navigation dots to jump between sections.
+- "Expand all" and "Collapse all" above the first category apply to all categories.
+  Use the side navigation dots to jump between sections.
+- Photo Mode exposes precision movement, UI visibility, options, capture, FOV
+  and previous / next option keys. Hide UI follows Menu 5, Capture follows
+  Menu 3, and FOV / option keys follow their matching menu-navigation keys by
+  default. Uncheck "Keep menu keys linked" in Photo Mode to edit them
+  independently. Camera movement follows Movement keys.
+- Remote control precision has two alternative keys, Ctrl and mouseX1 by
+  default. The game places precision in the Aim / Guard customization group,
+  so an in-game Aim / Guard rebind may also affect it.
 - Minigames are grouped in one section with game-specific subheadings.
 - Movement keys must be unique and separate from other bindings, except
   editable minigame actions, which may share movement keys.
@@ -33,6 +42,8 @@ Editing your keys
 - Key 1 / Key 2 rows are alternatives. Either may be blank, but at least one
   must remain set. For Cursor Key 1, clear both combo fields to disable it.
 - Read-only controls follow the setting named beside them.
+- Each expanded category has "Reset category to defaults". It preserves menu
+  links: linked keys keep following their menu settings.
 - "Save layout" and "Load layout" let you keep and restore your settings.
   Layouts from the previous minigame menu must be recreated.
 - "Reset defaults" restores the application's default bindings.

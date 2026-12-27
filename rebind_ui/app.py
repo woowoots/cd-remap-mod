@@ -5,20 +5,19 @@ from typing import Any
 from PySide6.QtCore import QEvent, QObject, QPoint, QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QFocusEvent, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QCheckBox, QFrame, QFileDialog, QFormLayout, QGridLayout,
+    QApplication, QBoxLayout, QButtonGroup, QCheckBox, QFrame, QFileDialog, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
     QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
-from rebind_core.rule_catalog import DEFAULTS, BINDINGS
-from rebind_core.types import ValidationType
+from rebind_core.rule_catalog import BINDINGS
 
+from .key_preview import render_available_keys
+from .reset import category_default_values, default_layout_values
+from .sections import append_section
 from .service import UI_CONTEXT_SECTIONS, RebindService, _base_dir
 from .styles import STYLESHEET
-from .widgets import (
-    KEYBOARD_ROWS, KEYCAP_LABELS, MOUSE_KEYS, NAVIGATION_ROWS, NUMPAD_ROWS,
-    GeneratedDialog, KeycapRow,
-)
+from .widgets import GeneratedDialog
 
 
 class RebindWindow(QMainWindow):
@@ -388,7 +387,7 @@ class RebindWindow(QMainWindow):
                     )
                     header_layout.addWidget(button)
                 self.bindings_layout.addWidget(group_header)
-            self._append_section(section)
+            append_section(self, section)
         self.bindings_layout.addStretch(1)
         self.navigation_layout.addStretch(1)
         self._sync_navigation()
@@ -410,139 +409,10 @@ class RebindWindow(QMainWindow):
 
         self.load_layout_button.setEnabled(True)
         self.save_layout_button.setEnabled(True)
-        self._render_available_keys(state["available"])
+        render_available_keys(self.keyboard_layout, self.key_count, self.keys_notice, state["available"])
         self._set_status(
             "Ready to configure." if not state["available"]["fallback"] else "Choose your vanilla source files to continue."
         )
-
-    def _append_section(self, section: dict[str, Any]) -> None:
-        title = section["title"]
-        rows_layout = self.bindings_layout
-        if title in UI_CONTEXT_SECTIONS:
-            category = QToolButton()
-            category.setObjectName("category-toggle")
-            category.setCursor(Qt.CursorShape.PointingHandCursor)
-            category.setText(title)
-            category.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-            category.setArrowType(Qt.ArrowType.RightArrow)
-            category.setCheckable(True)
-            category.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            self.context_toggles.append(category)
-            self.bindings_layout.addWidget(category)
-            rows = QWidget()
-            rows_layout = QVBoxLayout(rows)
-            rows_layout.setContentsMargins(0, 0, 0, 0)
-            rows_layout.setSpacing(0)
-            rows.setVisible(False)
-            self.bindings_layout.addWidget(rows)
-            category.toggled.connect(rows.setVisible)
-            category.toggled.connect(
-                lambda expanded, button=category: button.setArrowType(
-                    Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow
-                )
-            )
-            category.toggled.connect(self._section_toggled)
-            self._add_navigation_item(title, category)
-            if any(field["linked_to"] and field["link_section"] == title for field in section["fields"]):
-                self._add_link_check(rows_layout, title)
-            if section["description"]:
-                description = QLabel(section["description"])
-                description.setObjectName("category-description")
-                description.setWordWrap(True)
-                rows_layout.addWidget(description)
-        else:
-            category_label = QLabel(f"◇   {title}")
-            category_label.setObjectName("category-heading")
-            category_label.setWordWrap(True)
-            category_label.setToolTip(section["description"])
-            self.bindings_layout.addWidget(category_label)
-            self._add_navigation_item(title, category_label)
-        previous_group: str | None = None
-        for field in section["fields"]:
-            if field["group"] != previous_group:
-                if field["group"]:
-                    group_label = QLabel(field["group"])
-                    group_label.setObjectName("binding-subheading")
-                    rows_layout.addWidget(group_label)
-                previous_group = field["group"]
-                alternatives = [
-                    item for item in section["fields"]
-                    if item["group"] == field["group"] and item["alternative_group"]
-                ]
-                if alternatives:
-                    note = "Key 1 or Key 2 may be left blank; keep at least one set."
-                    if any(item["validation"] == ValidationType.KEY_COMBO.value for item in alternatives):
-                        note += " To disable Key 1, clear both combo fields."
-                    description = QLabel(note)
-                    description.setObjectName("category-description")
-                    description.setWordWrap(True)
-                    rows_layout.addWidget(description)
-                if field["group_description"]:
-                    description = QLabel(field["group_description"])
-                    description.setObjectName("category-description")
-                    description.setWordWrap(True)
-                    rows_layout.addWidget(description)
-                link_section = field["link_section"]
-                if link_section != title and any(
-                    item["linked_to"] and item["link_section"] == link_section
-                    and item["group"] == field["group"]
-                    for item in section["fields"]
-                ):
-                    self._add_link_check(rows_layout, link_section)
-            row = QFrame()
-            row.setObjectName("binding-row")
-            row.setProperty("editable", True)
-            row.setCursor(Qt.CursorShape.PointingHandCursor)
-            row_layout = QHBoxLayout(row)
-            row_layout.setContentsMargins(90, 3, 90, 3)
-            row_layout.setSpacing(12)
-            name = QLabel(field["label"])
-            name.setObjectName("binding-name")
-            name.setWordWrap(True)
-            row_layout.addWidget(name, 3)
-            row.setProperty("active", False)
-            is_combo = field["validation"] == ValidationType.KEY_COMBO.value
-            defaults = field["default"].split() if is_combo else [field["default"]]
-            for index, value in enumerate(defaults):
-                if index:
-                    separator = QLabel("+")
-                    separator.setObjectName("combo-separator")
-                    row_layout.addWidget(separator)
-                entry = QLineEdit(value)
-                entry.setObjectName("key-input")
-                entry.setCursor(Qt.CursorShape.PointingHandCursor)
-                entry.setReadOnly(True)
-                entry.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                entry.setProperty("field", field["field"])
-                entry.setFixedWidth(54 if is_combo else 94)
-                entry.setAccessibleName(
-                    f"{field['label']} key {index + 1}" if is_combo else field["label"]
-                )
-                tooltip = field["group_description"] or section["description"]
-                if field["alternative_group"]:
-                    tooltip += "\nKey 1 and Key 2 are alternatives; at least one must be set."
-                    tooltip += (
-                        "\nClear both combo fields to disable Key 1."
-                        if is_combo else
-                        "\nLeave this blank to use only the other alternative."
-                    )
-                entry.setToolTip(tooltip.strip())
-                if not index:
-                    name.setBuddy(entry)
-                    if field["reference_to"]:
-                        self.reference_entries[field["field"]] = entry
-                        entry.setEnabled(False)
-                        entry.setCursor(Qt.CursorShape.ArrowCursor)
-                        row.setProperty("editable", False)
-                        row.setCursor(Qt.CursorShape.ArrowCursor)
-                    else:
-                        self.entries[field["field"]] = entry
-                else:
-                    self.combo_entries[field["field"]] = entry
-                if field["validation"] == "non_negative_float":
-                    entry.setPlaceholderText("Seconds")
-                row_layout.addWidget(entry)
-            rows_layout.addWidget(row)
 
     def _add_navigation_item(self, title: str, target: QWidget) -> None:
         if title in (
@@ -610,7 +480,7 @@ class RebindWindow(QMainWindow):
         for toggle in self.context_toggles:
             toggle.setChecked(expanded)
 
-    def _add_link_check(self, layout: QVBoxLayout, section: str) -> None:
+    def _add_link_check(self, layout: QBoxLayout, section: str) -> None:
         link_check = QCheckBox("Keep menu keys linked")
         link_check.setChecked(True)
         link_check.setToolTip("Linked keys follow menu bindings and cannot be edited separately.")
@@ -669,69 +539,10 @@ class RebindWindow(QMainWindow):
         except (OSError, UnicodeError) as exc:
             self._set_status(f"Could not read inputmap.xml: {exc}", "error")
             return
-        self._render_available_keys(state)
+        render_available_keys(self.keyboard_layout, self.key_count, self.keys_notice, state)
         self._set_status(
             "Choose your vanilla source files to continue." if state["fallback"] else "Allowed keys refreshed."
         )
-
-    def _render_available_keys(self, state: dict[str, Any]) -> None:
-        self.key_count.setText(f"{len(state['keys'])} KEYS")
-        while self.keyboard_layout.count():
-            item = self.keyboard_layout.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.hide()
-                widget.deleteLater()
-        keys = state["keys"]
-        placed: set[str] = set()
-        for slots in KEYBOARD_ROWS:
-            row_keys = [key for key in slots if key and key in keys]
-            if row_keys:
-                self.keyboard_layout.addWidget(KeycapRow(row_keys, slots))
-                placed.update(row_keys)
-        blocks = QWidget()
-        block_layout = QHBoxLayout(blocks)
-        block_layout.setContentsMargins(0, 0, 0, 0)
-        block_layout.setSpacing(8)
-        for title, rows in (
-            ("Navigation", NAVIGATION_ROWS),
-            ("Numpad", NUMPAD_ROWS),
-            ("Mouse", (("mouseL", "mouseR"), ("mouseM", ""), ("mouseX1", "mouseX2"))),
-        ):
-            block_keys = {key for row in rows for key in row if key and key in keys}
-            if not block_keys:
-                continue
-            block = QWidget()
-            grid = QGridLayout(block)
-            grid.setContentsMargins(0, 0, 0, 0)
-            grid.setSpacing(3)
-            heading = QLabel(title)
-            heading.setObjectName("helper-copy")
-            grid.addWidget(heading, 0, 0, 1, len(rows[0]))
-            for row_index, row in enumerate(rows):
-                for column, key in enumerate(row):
-                    if key not in block_keys:
-                        continue
-                    cap = QLabel(KEYCAP_LABELS.get(key, key.removeprefix("num")))
-                    cap.setObjectName("keycap")
-                    cap.setProperty("key", key)
-                    cap.setToolTip(key)
-                    cap.setTextFormat(Qt.TextFormat.PlainText)
-                    cap.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                    cap.setFixedSize(68 if key in MOUSE_KEYS else 36, 22)
-                    grid.addWidget(cap, row_index + 1, column)
-                grid.setRowMinimumHeight(row_index + 1, 22)
-            block_layout.addWidget(block, 0, Qt.AlignmentFlag.AlignTop)
-            placed.update(block_keys)
-        if block_layout.count():
-            block_layout.addStretch(1)
-            self.keyboard_layout.addWidget(blocks)
-        else:
-            blocks.deleteLater()
-        remaining = [key for key in keys if key not in placed]
-        if remaining:
-            self.keyboard_layout.addWidget(KeycapRow(remaining))
-        self.keys_notice.setText(state["notice"])
 
     def _layout_feedback(self, message: str, kind: str, path: str = "") -> None:
         self.layout_status.setText(message)
@@ -930,8 +741,7 @@ class RebindWindow(QMainWindow):
     def _reset_defaults(self) -> None:
         self._finish_edit()
         self._apply_layout(
-            {field: value.split() if field in self.combo_entries else value
-             for field, value in DEFAULTS.items()},
+            default_layout_values(self.combo_entries),
             {section: True for section in self.link_checks},
         )
         was_suspended = self._session_suspended
@@ -940,6 +750,27 @@ class RebindWindow(QMainWindow):
         if was_suspended and self.remember_layout_check.isChecked():
             self._layout_feedback("Automatic session saving resumed.", "success")
         self._set_status("Default bindings restored.")
+
+    def _reset_category(self, title: str, fields: tuple[str, ...]) -> None:
+        choice = QMessageBox.question(
+            self, f"Reset {title}",
+            f"Reset {title} keys to defaults?\n\n"
+            "Linked keys will continue to follow their menu keys.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if choice != QMessageBox.StandardButton.Yes:
+            return
+        self._finish_edit()
+        linked_sections = {section for section, check in self.link_checks.items() if check.isChecked()}
+        for field, value in category_default_values(fields, linked_sections).items():
+            if field in self.combo_entries:
+                first, second = value.split()
+                self.entries[field].setText(first)
+                self.combo_entries[field].setText(second)
+            else:
+                self.entries[field].setText(value)
+        self._set_status(f"{title} defaults restored.")
 
     def _generate(self) -> None:
         scroll_position = self.scroll.verticalScrollBar().value()

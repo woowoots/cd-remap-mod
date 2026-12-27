@@ -26,7 +26,9 @@ from rebind_core.rule_catalog import (
     UI_SECTION_MENU_NAVIGATION_2,
     UI_SECTION_MILKING_COW,
     UI_SECTION_MOVEMENT_KEYS,
+    UI_SECTION_PHOTO_MODE,
     UI_SECTION_PINBALL,
+    UI_SECTION_REMOTE_CONTROL,
     UI_SECTION_ROCK_PAPER_SCISSORS,
     UI_SECTION_TRADE,
 )
@@ -95,6 +97,7 @@ UI_SECTION_DESCRIPTIONS = {
     UI_SECTION_HOUSING: "Housing actions and controls.",
     UI_SECTION_TRADE: "Transfer items and choose the transfer modifier. Generic 'shift' is supported.",
     UI_SECTION_BARBER: "Barber and DyeView keyboard controls. Mouse and wheel controls remain unchanged.",
+    UI_SECTION_PHOTO_MODE: "Camera movement follows Movement keys. Camera rotation, selection, and mouse close remain unchanged.",
     UI_SECTION_CARD_MINIGAMES: "Call follows General Start / Bet.",
     UI_SECTION_ROCK_PAPER_SCISSORS: "Read-only shared controls. Change Menu 2, Menu 4 or Menu 7 in Menu action keys.",
     UI_SECTION_MINIGAMES: "Editable minigame controls can use movement keys. Pinball / Claw Launch must differ from their other controls.",
@@ -113,7 +116,8 @@ UI_MINIGAME_SECTIONS = (
 )
 
 UI_CONTEXT_SECTIONS = (
-    UI_SECTION_HOUSING, UI_SECTION_TRADE, UI_SECTION_BARBER, UI_SECTION_MINIGAMES,
+    UI_SECTION_REMOTE_CONTROL, UI_SECTION_MINIGAMES, UI_SECTION_BARBER,
+    UI_SECTION_HOUSING, UI_SECTION_TRADE, UI_SECTION_PHOTO_MODE,
 )
 
 
@@ -316,6 +320,18 @@ class RebindService:
         saved_links = data["linked_categories"]
         if not isinstance(saved_bindings, dict) or not isinstance(saved_links, dict):
             raise ValueError("Layout bindings and linked categories must be objects.")
+        if isinstance(saved_bindings.get("remote_precision"), list):
+            precision = saved_bindings["remote_precision"]
+            if (
+                len(precision) != 2 or not all(isinstance(key, str) for key in precision)
+                or "remote_precision_key2" in saved_bindings
+            ):
+                raise ValueError("The saved remote precision keys are invalid.")
+            saved_bindings = {
+                **saved_bindings,
+                "remote_precision": precision[0],
+                "remote_precision_key2": precision[1],
+            }
         specs = {spec.field: spec for spec in BINDINGS}
         link_sections = {spec.ui_section for spec in BINDINGS if spec.linked_to}
         removed = bool(REMOVED_BINDING_FIELDS & set(saved_bindings) or REMOVED_GIMMICK_SECTION in saved_links)
